@@ -3,11 +3,18 @@ import { checkId, oneRepMax, rows } from './score.js';
 import { localStore, memoryStore, newId, readBackup } from './store.js';
 import { demoData } from './demo.js';
 import * as view from './views.js';
+import { SUPABASE } from './config.js';
 
 const $ = id => document.getElementById(id), { esc, nl } = view;
 const local = localStore();
-let store = local, form = null, seen = today(), toastTimer;
-const ui = { tab: 'today', day: seen, month: seen.slice(0, 7), mine: true, exercise: '', gym: 'lifts', person: null, habit: null };
+// Zonder gegevens in config.js blijft alles op dit toestel en wordt de Supabase-bibliotheek niet geladen.
+const cloud = SUPABASE && await (async () => {
+  const [{ cloudStore, username }, { supabaseRemote }] = await Promise.all([import('./cloud.js'), import('./remote.js')]);
+  return Object.assign(cloudStore(supabaseRemote(SUPABASE)), { username });
+})();
+const main = cloud || local;
+let store = main, form = null, seen = today(), toastTimer, drawn = '', busy = false;
+const ui = { signup: false, tab: 'today', day: seen, month: seen.slice(0, 7), mine: true, exercise: '', gym: 'lifts', person: null, habit: null };
 
 // ---------- tekenen
 function render() {
@@ -17,12 +24,13 @@ function render() {
     if (ui.month === seen.slice(0, 7)) ui.month = now.slice(0, 7);
     seen = now;
   }
-  const { data, me, kind } = store, state = { ...ui, data, me, kind }, member = data.members[me], focus = document.activeElement?.id;
+  const { data, me, kind } = store, state = { ...ui, data, me, kind, old: !!local.me }, gate = kind === 'cloud' ? store.gate : null, member = !gate && data.members[me], focus = document.activeElement?.id;
   if (ui.habit && !data.habits[ui.habit]) ui.habit = null;
   $('demo').hidden = kind !== 'demo';
   document.querySelector('nav').hidden = !member;
-  $('app').innerHTML = !member ? view.welcome() : ui.habit ? view.habitView(state) : ui.person ? view.personView(state)
+  const html = gate ? view.gateView(gate, ui.signup) : !member ? view.welcome() : ui.habit ? view.habitView(state) : ui.person ? view.personView(state)
     : { today: view.todayView, group: view.groupView, goals: view.goalsView, gym: view.gymView }[ui.tab](state);
+  if (html !== drawn) $('app').innerHTML = drawn = html; // anders verdwijnt wat je net typt als er live iets binnenkomt
   $('tabs').innerHTML = view.tabs(ui.tab);
   $('lifts').innerHTML = [...new Set(['Bench press', 'Squat', 'Deadlift', 'Overhead press', 'Pull-up', 'Barbell row', ...rows(data.lifts).map(l => l.exercise)])].map(x => `<option value="${esc(x)}">`).join('');
   if (focus) $(focus)?.focus({ preventScroll: true });
@@ -53,8 +61,10 @@ function openForm(kind, id, preset = {}) {
     foodGoal: () => ['Dagdoel', `<div class="two"><label>Kcal per dag<input id="f-kcalGoal" inputmode="numeric" value="${esc(own.kcalGoal)}"></label><label>Eiwit in g per dag<input id="f-proteinGoal" inputmode="numeric" value="${esc(own.proteinGoal)}"></label></div><p class="dim">Laat leeg wat je niet wilt bijhouden.</p>`],
     push: () => [`Push voor ${esc(store.data.members[ui.person]?.name)}`, '<label>Bericht<input id="f-text" maxlength="140" required></label>', 'Versturen'],
     profile: () => ['Profiel aanpassen', `<label>Je naam<input id="f-name" maxlength="24" required value="${esc(own.name)}"></label><label class="check"><input id="f-share" type="checkbox" ${own.share ? 'checked' : ''}>Deel mijn gewicht en kcal met de groep</label>`],
-    backup: () => ['Back-up maken', '<p>Je gegevens staan alleen op dit toestel. Bewaar af en toe een back-up, vooral voordat je je browser opschoont.</p>', 'Downloaden'],
-    restore: () => ['Back-up terugzetten', `<p>${local.me ? 'Dit vervangt alles wat nu op dit toestel staat.' : 'Kies het bestand dat je eerder downloadde.'}</p><label>Bestand<input id="f-file" type="file" accept=".json,application/json" required></label>`, 'Terugzetten'],
+    backup: () => ['Back-up maken', cloud ? '<p>Dit bestand bevat alleen je eigen gegevens. Bewaar er af en toe een, want de database maakt zelf geen back-ups.</p>' : '<p>Je gegevens staan alleen op dit toestel. Bewaar af en toe een back-up, vooral voordat je je browser opschoont.</p>', 'Downloaden'],
+    adopt: () => ['Gegevens overnemen', '<p>Op dit toestel staan nog habits en metingen van voordat de groep online ging. Wil je die in je account zetten? Gewicht en voeding blijven privé.</p>', 'Overnemen'],
+    password: () => ['Wachtwoord wijzigen', '<label>Nieuw wachtwoord<input id="f-password" type="password" minlength="8" autocomplete="new-password" required></label>'],
+    restore: () => [cloud ? 'Back-up overnemen' : 'Back-up terugzetten', `<p>${cloud ? 'Kies een back-up. Wat al in je account staat blijft zoals het is, alleen wat ontbreekt komt erbij.' : local.me ? 'Dit vervangt alles wat nu op dit toestel staat.' : 'Kies het bestand dat je eerder downloadde.'}</p><label>Bestand<input id="f-file" type="file" accept=".json,application/json" required></label>`, cloud ? 'Overnemen' : 'Terugzetten'],
   }[kind]();
   $('dlg').innerHTML = `<form id="form"><h2 id="dlgt">${title}</h2>${fields}<div class="row"><button class="btn grow">${button}</button><button type="button" class="btn alt" data-a="close">Annuleer</button></div>${id && removal ? `<button type="button" class="link" id="remove" data-a="remove">${removal}</button>` : ''}</form>`;
   $('dlg').showModal();
@@ -90,7 +100,7 @@ const submit = {
   push: x => sendPush(x.text),
   profile: x => save('members', store.me, { name: x.name, share: x.share }),
   backup() {
-    const url = URL.createObjectURL(new Blob([local.backup()], { type: 'application/json' }));
+    const url = URL.createObjectURL(new Blob([main.backup()], { type: 'application/json' }));
     Object.assign(document.createElement('a'), { href: url, download: `aurelius-${today()}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
@@ -98,10 +108,46 @@ const submit = {
   async restore() {
     let backup;
     try { backup = readBackup(await $('f-file').files[0].text()); } catch { return toast('Dit is geen back-up van Aurelius.'); }
-    if (saved(local.restore(backup))) toast('Back-up teruggezet.');
+    if (cloud) adopted(cloud.adopt(backup));
+    else if (saved(local.restore(backup))) toast('Back-up teruggezet.');
+    return true;
+  },
+  adopt() { adopted(cloud.adopt(local)); return true; },
+  async password(x) {
+    if (x.password.length < 8) return toast('Kies een wachtwoord van minstens 8 tekens.');
+    try { await cloud.setPassword(x.password); } catch (e) { return toast(problem(e)); }
+    toast('Wachtwoord gewijzigd.');
     return true;
   },
 };
+const adopted = count => toast(count ? `Overgenomen: ${count} ${count === 1 ? 'regel' : 'regels'}.` : 'Alles stond al in je account.');
+function problem(e) {
+  if (e.code === 'P0001') return e.message + '.'; // onze eigen meldingen uit join_group
+  return { invalid_credentials: 'Gebruikersnaam of wachtwoord klopt niet.', user_already_exists: 'Deze gebruikersnaam is al bezet.', email_exists: 'Deze gebruikersnaam is al bezet.',
+    weak_password: 'Dit wachtwoord is te zwak. Kies een langer wachtwoord.', same_password: 'Dit is je huidige wachtwoord.', over_request_rate_limit: 'Te veel pogingen. Wacht een paar minuten.',
+    no_session: 'Inloggen kan nog niet: zet "Confirm email" uit in Supabase.' }[e.code] ?? (e.status >= 400 && e.status < 500 ? 'Dat is niet gelukt. Probeer het opnieuw.' : 'Geen verbinding. Controleer je internet en probeer het opnieuw.');
+}
+/** Formulieren van de schermen voor het inloggen. */
+const enter = {
+  async login() {
+    const name = cloud.username($('login-name').value), password = $('login-password').value;
+    if (!name) return toast('Een gebruikersnaam heeft 3 tot 24 letters, cijfers of streepjes.');
+    if (ui.signup && password.length < 8) return toast('Kies een wachtwoord van minstens 8 tekens.');
+    await cloud.login(name, password, ui.signup);
+    ui.signup = false;
+    navigator.storage?.persist?.();
+  },
+  async group() {
+    const code = $('group-code').value.trim(), name = $('group-name').value.trim();
+    if (!code || !name) return toast('Vul de code en je naam in.');
+    await cloud.join(code, name);
+    // Staan er nog gegevens op dit toestel, dan komen de habits daaruit (zie offerImport).
+    if (!cloud.gate && !local.me && !rows(cloud.data.habits).some(h => h.member === cloud.me)) addDefaults();
+  },
+};
+function offerImport() {
+  if (cloud && store === cloud && !cloud.gate && local.me && !cloud.imported && !$('dlg').open) { cloud.skipImport(); openForm('adopt'); render(); }
+}
 async function sendPush(text) {
   const to = ui.person;
   if (await save('pushes', newId(), { from: store.me, to, text, at: Date.now() })) toast(`Push gestuurd naar ${store.data.members[to].name}`);
@@ -138,7 +184,12 @@ const actions = {
     if (kind === 'habit' && store.data.habits[id].start < today()) { ui.habit = null; save('habits', id, { end: today() }); } else remove(TABLE[kind], id);
   },
   demo() { const demo = memoryStore(demoData()); demo.onChange(render); useStore(demo, 'group'); },
-  undemo() { useStore(local, 'today'); },
+  undemo() { useStore(main, 'today'); },
+  signup() { ui.signup = !ui.signup; },
+  async logout() {
+    if (await cloud.logout()) useStore(cloud, 'today'); else toast('Er staan nog wijzigingen klaar. Uitloggen kan zodra die zijn verstuurd, met internet.');
+    render();
+  },
 };
 document.addEventListener('click', event => {
   if (event.target === $('dlg')) return closeForm();
@@ -154,7 +205,14 @@ document.addEventListener('submit', async event => {
     navigator.storage?.persist?.(); // vraagt de browser de gegevens niet zomaar op te ruimen
     return;
   }
-  const { kind, id } = form, x = Object.fromEntries([...$('form').querySelectorAll('input,select')].map(e => [e.id.slice(2), e.type === 'checkbox' ? e.checked : e.value.trim()]));
+  if (enter[event.target.id]) {
+    if (busy) return;
+    busy = true;
+    try { await enter[event.target.id](); } catch (e) { toast(problem(e)); } finally { busy = false; }
+    render(); offerImport();
+    return;
+  }
+  const { kind, id } = form, x = Object.fromEntries([...$('form').querySelectorAll('input,select')].map(e => [e.id.slice(2), e.type === 'checkbox' ? e.checked : e.type === 'password' ? e.value : e.value.trim()]));
   if (['name', 'title', 'exercise', 'text', 'sport'].some(k => x[k] === '')) return toast('Vul eerst iets in.');
   const key = id || (kind === 'weight' ? `${store.me}_${x.date}` : newId()); // één meting per dag
   if (!id && TABLE[kind] && await submit[kind](x, key)) { await save(TABLE[kind], key, { member: store.me, at: Date.now() }); closeForm(); }
@@ -163,7 +221,12 @@ document.addEventListener('submit', async event => {
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== seen) render(); });
 
-local.onChange(render);
+main.onChange(render);
+if (cloud) {
+  cloud.onProblem(() => toast('Een wijziging is geweigerd en teruggedraaid.'));
+  cloud.onChange(offerImport);
+  cloud.start();
+}
 render();
 if ('serviceWorker' in navigator) {
   const updating = !!navigator.serviceWorker.controller; // niet herladen bij het allereerste bezoek

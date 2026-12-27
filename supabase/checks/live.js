@@ -1,6 +1,6 @@
 // Dezelfde controles tegen het echte Supabase-project. Start met: npm run test:live
 // Leest supabase/checks/live.config.json (staat in .gitignore):
-//   { "url": "https://....supabase.co", "key": "publishable key", "code": "code van de groep Test", "domain": "maildomein van de accounts" }
+//   { "url": "https://....supabase.co", "key": "publishable key", "code": "code van de groep Test", "domain": "aurelius.invalid" }
 // Maak eerst een aparte groep met de naam Test, zie supabase/beheer.sql. Daar staat ook hoe je opruimt.
 import test from 'node:test';
 import { readFile } from 'node:fs/promises';

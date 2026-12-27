@@ -2,7 +2,7 @@
 
 Habits, goals en gym PR's voor een kleine groep, met een consistentiescore per maand in plaats van streaks.
 
-Gewone HTML, CSS en JavaScript, zonder build-stap. Gegevens staan voorlopig alleen op het toestel zelf (localStorage). De koppeling met Supabase, voor de groep, login en meldingen, komt later.
+Gewone HTML, CSS en JavaScript, zonder build-stap. Zolang `js/config.js` leeg is, staan gegevens alleen op het toestel zelf (localStorage). Ingevuld werkt de app met de groep via Supabase. Meldingen komen later.
 
 ## Lokaal draaien
 
@@ -30,7 +30,7 @@ Per habit: wat je haalde, gedeeld door wat je je tot nu toe voornam.
 
 ## Supabase (in aanbouw)
 
-De app gebruikt dit nog niet. In de map `supabase` staat de database voor de groep:
+Aanzetten: voer `supabase/schema.sql` uit, zet "Confirm email" uit, maak een groep met `supabase/beheer.sql` en vul `js/config.js` in. In de map `supabase` staat de database voor de groep:
 
 | Bestand | Inhoud |
 |---|---|
@@ -40,7 +40,7 @@ De app gebruikt dit nog niet. In de map `supabase` staat de database voor de gro
 
 ```
 npm install         # eenmalig, alleen nodig voor test:db
-npm run test:db     # controleert de regels in een tijdelijke database op je computer
+npm run test:db     # controleert regels en synchronisatie in een tijdelijke database op je computer
 npm run test:live   # dezelfde controles tegen het echte project, zie checks/live.js
 ```
 
@@ -51,7 +51,11 @@ Zet nooit wachtwoorden, de groepscode of de `service_role`-sleutel in deze repos
 | Bestand | Inhoud |
 |---|---|
 | `js/score.js` | rekenregels |
-| `js/store.js` | opslag, de enige plek die straks verandert voor Supabase |
+| `js/store.js` | opslag op het toestel |
+| `js/cloud.js` | opslag voor de groep: kopie op het toestel, wachtrij en overnemen van gegevens |
+| `js/remote.js` | de verbinding met Supabase |
+| `js/config.js` | adres en publieke sleutel van Supabase, leeg is uit |
+| `js/vendor/` | de Supabase-bibliotheek, vaste versie |
 | `js/views.js` | schermen |
 | `js/app.js` | knoppen en formulieren |
 | `js/demo.js` | verzonnen voorbeeldgroep |

@@ -35,6 +35,18 @@ export function welcome() {
     <section class="chips"><button data-a="demo">Bekijk een voorbeeld</button><button data-a="form" data-v="restore">Back-up terugzetten</button></section></div>`;
 }
 
+const hero = body => `<header class="hero">${COLUMN}<div class="wrap"><h1>Aurelius tribe</h1><p class="dim" style="max-width:11em">Doe wat je je voornam, maand na maand.</p></div></header><div class="wrap">${body}</div>`;
+/** Schermen vóór de app, als de groep online staat. `signup` wisselt tussen inloggen en een account maken. */
+export function gateView(gate, signup) {
+  if (gate === 'loading') return hero('<section><h2>Je groep wordt opgehaald</h2><p style="margin-top:8px">Dit lukt alleen met internet.</p></section>');
+  if (gate === 'group') return hero(`<section><h2>Word lid van de groep</h2><p style="margin:8px 0 16px">Vraag de groepscode aan wie de groep beheert.</p>
+    <form id="group"><label>Groepscode<input id="group-code" autocomplete="off" autocapitalize="none" spellcheck="false" required></label><label>Je naam in de groep<input id="group-name" maxlength="24" autocomplete="given-name" required></label><button class="btn">Lid worden</button></form></section>
+    <section><button class="link" data-a="logout">Uitloggen</button></section>`);
+  return hero(`<section><h2>${signup ? 'Account maken' : 'Inloggen'}</h2>${signup ? '<p style="margin:8px 0 0">Bewaar je wachtwoord goed. Er is geen herstelmail: ben je het kwijt, dan stelt de beheerder een nieuw in.</p>' : ''}
+    <form id="login" style="margin-top:16px"><label>Gebruikersnaam<input id="login-name" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>Wachtwoord<input id="login-password" type="password" ${signup ? 'minlength="8" autocomplete="new-password"' : 'autocomplete="current-password"'} required></label><button class="btn">${signup ? 'Account maken' : 'Inloggen'}</button></form></section>
+    <section class="chips"><button data-a="signup">${signup ? 'Ik heb al een account' : 'Account maken'}</button><button data-a="demo">Bekijk een voorbeeld</button></section>`);
+}
+
 // Marcus Aurelius, Meditations, letterlijk uit de Engelse vertaling van George Long (1862, rechtenvrij).
 const QUOTES = [
   ['No longer talk at all about the kind of man that a good man ought to be, but be such.', 'X.16'],
@@ -83,7 +95,7 @@ const HAMZA = '<figure class="motto"><blockquote lang="en">Do the hard work espe
 
 export function groupView(ui) {
   const { data, me, month } = ui, now = today(), prev = addMonths(month, -1);
-  const people = rows(data.members).map(m => ({ ...m, score: monthScore(data, m.id, month), last: monthScore(data, m.id, prev) })).sort((a, b) => (b.score.pct ?? -1) - (a.score.pct ?? -1));
+  const people = rows(data.members).filter(m => !m.leftAt || month < m.leftAt.slice(0, 7)).map(m => ({ ...m, score: monthScore(data, m.id, month), last: monthScore(data, m.id, prev) })).sort((a, b) => (b.score.pct ?? -1) - (a.score.pct ?? -1));
   const scored = people.filter(p => p.score.pct != null);
   const average = scored.length ? Math.round(scored.reduce((sum, p) => sum + p.score.pct, 0) / scored.length) : null;
   const news = [
@@ -109,7 +121,8 @@ export function personView(ui) {
   const who = member(ui, person), weight = byDate(rows(data.weights).filter(w => w.member === person)).at(-1), kcal = rows(data.food).filter(f => f.member === person && f.date === today()).reduce((n, f) => n + f.kcal, 0);
   const body = who.share || person === me ? `${weight ? `<li class="row"><span class="grow">Gewicht</span><b>${nl(weight.kg)} kg${who.goalWeight ? `, doel ${nl(who.goalWeight)}` : ''}</b></li>` : ''}${kcal ? `<li class="row"><span class="grow">Vandaag gegeten</span><b>${nl(kcal)} kcal</b></li>` : ''}` : '';
   return head(esc(member(ui, person).name), `${s.hit} van ${s.goal} gehaald in ${monthName(month)}`, `<div class="num big">${pct(s)}</div>${flutes(ui, person, month)}`, 'Terug naar de groep') + `<div class="wrap">
-    <section>${person === me ? `<div class="chips flat"><button data-a="form" data-v="profile">Profiel aanpassen</button>${ui.kind === 'local' ? '<button data-a="form" data-v="backup">Back-up maken</button><button data-a="form" data-v="restore">Back-up terugzetten</button>' : ''}</div>`
+    <section>${person === me ? `<div class="chips flat"><button data-a="form" data-v="profile">Profiel aanpassen</button>${ui.kind === 'local' ? '<button data-a="form" data-v="backup">Back-up maken</button><button data-a="form" data-v="restore">Back-up terugzetten</button>' : ui.kind === 'cloud' ? '<button data-a="form" data-v="backup">Back-up maken</button><button data-a="form" data-v="restore">Back-up overnemen</button>' + (ui.old ? '<button data-a="form" data-v="adopt">Gegevens van dit toestel overnemen</button>' : '') + '<button data-a="form" data-v="password">Wachtwoord wijzigen</button><button data-a="logout">Uitloggen</button>' : ''}</div>`
+      : who.leftAt ? '<p class="dim">Zit niet meer in de groep.</p>'
       : `<h2>Geef een push</h2><div class="chips">${['Doe het vandaag nog', 'Je verslapt, herpak je', 'Sterk, hou vol', 'De gym wacht'].map(t => `<button data-a="push" data-v="${t}">${t}</button>`).join('')}<button data-a="form" data-v="push">Eigen tekst</button></div>`}</section>
     <section>${monthPicker(ui)}<ul>${habits.map(h => { const r = habitScore(data, h, month); return `<li class="row"><span class="name grow">${esc(h.name)}</span><span class="dim">${often(h)}</span><b>${r.hit}/${r.goal}</b></li>`; }).join('') || '<li class="dim">Nog geen habits.</li>'}</ul></section>
     <section><h2>Goals</h2>${goalList(ui, rows(data.goals).filter(g => g.member === person))}</section>
