@@ -28,6 +28,24 @@ Per habit: wat je haalde, gedeeld door wat je je tot nu toe voornam.
 - Meer doen dan gepland levert nooit meer dan 100% op.
 - Vandaag telt pas mee zodra je het afvinkt.
 
+## Supabase (in aanbouw)
+
+De app gebruikt dit nog niet. In de map `supabase` staat de database voor de groep:
+
+| Bestand | Inhoud |
+|---|---|
+| `schema.sql` | tabellen en toegangsregels, één keer uitvoeren in een leeg project |
+| `beheer.sql` | groepscode maken of vervangen, iemand verwijderen, wachtwoord herstellen |
+| `checks/` | controles op wie wat mag lezen en wijzigen |
+
+```
+npm install         # eenmalig, alleen nodig voor test:db
+npm run test:db     # controleert de regels in een tijdelijke database op je computer
+npm run test:live   # dezelfde controles tegen het echte project, zie checks/live.js
+```
+
+Zet nooit wachtwoorden, de groepscode of de `service_role`-sleutel in deze repository.
+
 ## Bestanden
 
 | Bestand | Inhoud |
