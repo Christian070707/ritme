@@ -114,6 +114,7 @@ export function cloudStore(remote, { storage = localStorage, key = 'ritme-cloud'
       emit();
       return true;
     },
+    rpc: (name, args) => remote.rpc(name, args),
     setPassword: password => remote.setPassword(password),
     /** Neemt gegevens over uit een back-up of van dit toestel. Geeft het aantal nieuwe rijen terug. */
     adopt(backup) {
@@ -146,6 +147,7 @@ export function cloudStore(remote, { storage = localStorage, key = 'ritme-cloud'
           }
           clearTimeout(timer); timer = null;
         } catch (e) {
+          if (!e.retry) console.error(e); // geen storing maar een fout, zichtbaar maken voor wie zoekt
           // Een weigering bij het ophalen lost zich ook niet vanzelf op, maar opnieuw proberen kan geen kwaad.
           clearTimeout(timer); timer = setTimeout(() => store.sync(), retryAfter); timer.unref?.();
         } finally { running = null; }

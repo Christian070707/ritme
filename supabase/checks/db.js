@@ -6,7 +6,7 @@ export const db = new PGlite();
 const file = name => readFile(new URL(name, import.meta.url), 'utf8');
 // Het minimum dat Supabase zelf al klaarzet, inclusief de ruime standaardrechten.
 await db.exec(`
-  create role anon nologin; create role authenticated nologin;
+  create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth; create table auth.users (id uuid primary key default gen_random_uuid());
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth, public to anon, authenticated; grant execute on function auth.uid() to anon, authenticated;
@@ -45,4 +45,5 @@ export function user(id, role = 'authenticated') {
     rpc: (name, args) => run(`select to_jsonb(r) as row from public.${q(name)}(${Object.keys(args).map((k, i) => `${q(k)} => $${i + 1}`)}) r`, Object.values(args)),
   };
 }
+export const service = user(null, 'service_role');
 export const account = async () => user((await db.query('insert into auth.users default values returning id')).rows[0].id);

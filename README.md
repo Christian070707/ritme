@@ -2,7 +2,7 @@
 
 Habits, goals en gym PR's voor een kleine groep, met een consistentiescore per maand in plaats van streaks.
 
-Gewone HTML, CSS en JavaScript, zonder build-stap. Zolang `js/config.js` leeg is, staan gegevens alleen op het toestel zelf (localStorage). Ingevuld werkt de app met de groep via Supabase. Meldingen komen later.
+Gewone HTML, CSS en JavaScript, zonder build-stap. Zolang `js/config.js` leeg is, staan gegevens alleen op het toestel zelf (localStorage). Ingevuld werkt de app met de groep via Supabase. Meldingen zijn een aparte stap, zie onderaan `supabase/beheer.sql`.
 
 ## Lokaal draaien
 
@@ -36,6 +36,7 @@ Aanzetten: voer `supabase/schema.sql` uit, zet "Confirm email" uit, maak een gro
 |---|---|
 | `schema.sql` | tabellen en toegangsregels, één keer uitvoeren in een leeg project |
 | `beheer.sql` | groepscode maken of vervangen, iemand verwijderen, wachtwoord herstellen |
+| `functions/send-push/` | serverfunctie die een melding stuurt bij een push |
 | `checks/` | controles op wie wat mag lezen en wijzigen |
 
 ```
@@ -54,6 +55,7 @@ Zet nooit wachtwoorden, de groepscode of de `service_role`-sleutel in deze repos
 | `js/store.js` | opslag op het toestel |
 | `js/cloud.js` | opslag voor de groep: kopie op het toestel, wachtrij en overnemen van gegevens |
 | `js/remote.js` | de verbinding met Supabase |
+| `js/notify.js` | meldingen aan- en uitzetten op dit toestel |
 | `js/config.js` | adres en publieke sleutel van Supabase, leeg is uit |
 | `js/vendor/` | de Supabase-bibliotheek, vaste versie |
 | `js/views.js` | schermen |

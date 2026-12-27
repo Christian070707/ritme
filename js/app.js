@@ -12,9 +12,10 @@ const cloud = SUPABASE && await (async () => {
   const [{ cloudStore, username }, { supabaseRemote }] = await Promise.all([import('./cloud.js'), import('./remote.js')]);
   return Object.assign(cloudStore(supabaseRemote(SUPABASE)), { username });
 })();
+const notify = cloud && SUPABASE.push ? (await import('./notify.js')).notifications(cloud.rpc, SUPABASE.push) : null;
 const main = cloud || local;
 let store = main, form = null, seen = today(), toastTimer, drawn = '', busy = false;
-const ui = { signup: false, tab: 'today', day: seen, month: seen.slice(0, 7), mine: true, exercise: '', gym: 'lifts', person: null, habit: null };
+const ui = { signup: false, notify: 'none', tab: 'today', day: seen, month: seen.slice(0, 7), mine: true, exercise: '', gym: 'lifts', person: null, habit: null };
 
 // ---------- tekenen
 function render() {
@@ -63,6 +64,12 @@ function openForm(kind, id, preset = {}) {
     profile: () => ['Profiel aanpassen', `<label>Je naam<input id="f-name" maxlength="24" required value="${esc(own.name)}"></label><label class="check"><input id="f-share" type="checkbox" ${own.share ? 'checked' : ''}>Deel mijn gewicht en kcal met de groep</label>`],
     backup: () => ['Back-up maken', cloud ? '<p>Dit bestand bevat alleen je eigen gegevens. Bewaar er af en toe een, want de database maakt zelf geen back-ups.</p>' : '<p>Je gegevens staan alleen op dit toestel. Bewaar af en toe een back-up, vooral voordat je je browser opschoont.</p>', 'Downloaden'],
     adopt: () => ['Gegevens overnemen', '<p>Op dit toestel staan nog habits en metingen van voordat de groep online ging. Wil je die in je account zetten? Gewicht en voeding blijven privé.</p>', 'Overnemen'],
+    notify: () => ({
+      off: ['Meldingen aanzetten', '<p>Je krijgt een melding als een vriend je een push stuurt. Je telefoon vraagt zo om toestemming. Kies dan "Sta toe": na weigeren kan de app het niet nog eens vragen.</p>', 'Aanzetten'],
+      on: ['Meldingen uitzetten', '<p>Je krijgt op dit toestel geen melding meer bij een push.</p>', 'Uitzetten'],
+      install: ['Meldingen op iPhone', '<p>Dit werkt alleen als de app op je beginscherm staat. Open deze pagina in Safari, tik op de deelknop en kies "Zet op beginscherm". Open de app daarna vanaf je beginscherm en log daar in.</p>', 'Begrepen'],
+      blocked: ['Meldingen geblokkeerd', '<p>Je hebt meldingen voor deze app geweigerd. Zet ze weer aan bij de instellingen van je telefoon of browser.</p>', 'Begrepen'],
+    })[ui.notify],
     password: () => ['Wachtwoord wijzigen', '<label>Nieuw wachtwoord<input id="f-password" type="password" minlength="8" autocomplete="new-password" required></label>'],
     restore: () => [cloud ? 'Back-up overnemen' : 'Back-up terugzetten', `<p>${cloud ? 'Kies een back-up. Wat al in je account staat blijft zoals het is, alleen wat ontbreekt komt erbij.' : local.me ? 'Dit vervangt alles wat nu op dit toestel staat.' : 'Kies het bestand dat je eerder downloadde.'}</p><label>Bestand<input id="f-file" type="file" accept=".json,application/json" required></label>`, cloud ? 'Overnemen' : 'Terugzetten'],
   }[kind]();
@@ -113,6 +120,14 @@ const submit = {
     return true;
   },
   adopt() { adopted(cloud.adopt(local)); return true; },
+  async notify() {
+    try {
+      if (ui.notify === 'off') toast(await notify.on() ? 'Meldingen staan aan.' : 'Meldingen staan nog uit.');
+      if (ui.notify === 'on') { await notify.off(); toast('Meldingen staan uit.'); }
+    } catch { toast('Dat is niet gelukt. Controleer je internet en probeer het opnieuw.'); }
+    await checkNotify();
+    return true;
+  },
   async password(x) {
     if (x.password.length < 8) return toast('Kies een wachtwoord van minstens 8 tekens.');
     try { await cloud.setPassword(x.password); } catch (e) { return toast(problem(e)); }
@@ -120,6 +135,7 @@ const submit = {
     return true;
   },
 };
+async function checkNotify() { if (notify) { ui.notify = await notify.state().catch(() => 'none'); render(); } }
 const adopted = count => toast(count ? `Overgenomen: ${count} ${count === 1 ? 'regel' : 'regels'}.` : 'Alles stond al in je account.');
 function problem(e) {
   if (e.code === 'P0001') return e.message + '.'; // onze eigen meldingen uit join_group
@@ -187,7 +203,9 @@ const actions = {
   undemo() { useStore(main, 'today'); },
   signup() { ui.signup = !ui.signup; },
   async logout() {
-    if (await cloud.logout()) useStore(cloud, 'today'); else toast('Er staan nog wijzigingen klaar. Uitloggen kan zodra die zijn verstuurd, met internet.');
+    if (cloud.waiting) await cloud.sync();
+    if (!cloud.waiting) await notify?.off().catch(() => {}); // anders komen jouw pushes nog op dit toestel binnen
+    if (await cloud.logout()) { useStore(cloud, 'today'); checkNotify(); } else toast('Er staan nog wijzigingen klaar. Uitloggen kan zodra die zijn verstuurd, met internet.');
     render();
   },
 };
@@ -226,6 +244,8 @@ if (cloud) {
   cloud.onProblem(() => toast('Een wijziging is geweigerd en teruggedraaid.'));
   cloud.onChange(offerImport);
   cloud.start();
+  checkNotify();
+  if (cloud.me) notify?.refresh().catch(() => {});
 }
 render();
 if ('serviceWorker' in navigator) {
