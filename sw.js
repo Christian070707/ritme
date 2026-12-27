@@ -1,5 +1,5 @@
 // Laat de app ook zonder internet openen. Online krijg je altijd de nieuwste bestanden.
-const CACHE = 'ritme-5';
+const CACHE = 'ritme-6';
 const FILES = ['./', 'css/style.css', 'js/app.js', 'js/dates.js', 'js/score.js', 'js/store.js', 'js/demo.js', 'js/views.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
   'fonts/marcellus-latin-400-normal.woff2', 'fonts/instrument-sans-latin-400-normal.woff2', 'fonts/instrument-sans-latin-500-normal.woff2', 'fonts/instrument-sans-latin-600-normal.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });

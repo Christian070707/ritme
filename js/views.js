@@ -71,12 +71,15 @@ export function todayView(ui) {
 export function habitView(ui) {
   const { data, month } = ui, h = { ...data.habits[ui.habit], id: ui.habit }, s = habitScore(data, h, month), now = today();
   const days = monthDays(month), id = esc(h.id);
-  return head(esc(h.name), `${often(h)}, telt vanaf ${format(h.start, { day: 'numeric', month: 'long' })}`, `<div class="num big">${s.goal ? Math.round(100 * s.hit / s.goal) + '%' : '–'}</div><p style="margin-top:8px">${s.hit} van ${s.goal} gehaald in ${monthName(month)}</p>`, 'Terug') + `<div class="wrap"><section>${monthPicker(ui)}
+  return head(esc(h.name), often(h), `<div class="num big">${s.goal ? Math.round(100 * s.hit / s.goal) + '%' : '–'}</div><p style="margin-top:8px">${s.hit} van ${s.goal} gehaald in ${monthName(month)}</p>`, 'Terug') + `<div class="wrap"><section>${monthPicker(ui)}
     <div class="cal">${['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'].map(d => `<span>${d}</span>`).join('')}${days.map((d, i) =>
       `<button id="cal-${d}" ${i ? '' : `style="grid-column:${weekday(d) + 1}"`} data-a="tick" data-id="${id}" data-v="${d}" aria-pressed="${isDone(data, h, d)}" aria-label="${format(d, { day: 'numeric', month: 'long' })}" ${d > now || !isActive(h, d) ? 'disabled' : ''}>${i + 1}</button>`).join('')}</div>
     <p class="dim" style="margin-top:12px">Tik op een dag om hem alsnog af te vinken.</p></section>
     <section><button class="btn" data-a="form" data-v="habit" data-id="${id}">Habit aanpassen</button></section></div>`;
 }
+
+// Eerbetoon aan Hamza Ahmed, door wie de groep begon.
+const HAMZA = '<figure class="motto"><blockquote lang="en">Do the hard work especially when you don’t feel like it</blockquote><figcaption>Hamza Ahmed</figcaption></figure>';
 
 export function groupView(ui) {
   const { data, me, month } = ui, now = today(), prev = addMonths(month, -1);
@@ -88,7 +91,7 @@ export function groupView(ui) {
     ...rows(data.lifts).filter(l => l.at).map(l => ({ at: l.at, html: `<b>${esc(member(ui, l.member).name)}</b> logde ${esc(l.exercise)}: ${nl(l.kg)} kg × ${+l.reps}` })),
     ...rows(data.workouts).filter(w => w.at).map(w => ({ at: w.at, html: `<b>${esc(member(ui, w.member).name)}</b> trainde ${esc(w.sport)}${amount(w) ? ': ' + amount(w) : ''}` })),
   ].sort((a, b) => b.at - a.at).slice(0, 10);
-  return head('Aurelius tribe', average == null ? 'Nog geen scores deze maand' : people.length > 1 ? `Samen gemiddeld ${average}% consistent` : 'Je bent nu nog alleen') + `<div class="wrap"><section>${monthPicker(ui)}
+  return head('Aurelius tribe', average == null ? 'Nog geen scores deze maand' : people.length > 1 ? `Samen gemiddeld ${average}% consistent` : 'Je bent nu nog alleen', HAMZA) + `<div class="wrap"><section>${monthPicker(ui)}
     <ul>${people.map(p => {
       const habits = habitsOf(data, p.id).filter(h => isActive(h, now)), diff = p.score.pct != null && p.last.pct != null ? p.score.pct - p.last.pct : null;
       const status = month === now.slice(0, 7) ? `Vandaag ${habits.filter(h => isDone(data, h, now)).length} van ${habits.length}` : `${p.score.hit} van ${p.score.goal} gehaald`;

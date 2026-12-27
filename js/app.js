@@ -43,7 +43,7 @@ function openForm(kind, id, preset = {}) {
   const own = store.data.members[store.me] ?? {}, row = { ...(id ? store.data[TABLE[kind]]?.[id] : {}), ...preset }, v = (key, other = '') => esc(row[key] ?? other), now = today();
   form = { kind, id };
   const [title, fields, button = 'Opslaan', removal] = {
-    habit: () => [id ? 'Habit aanpassen' : 'Nieuwe habit', `<label>Wat ga je doen?<input id="f-name" maxlength="40" required value="${v('name')}"></label><div class="two"><label>Hoe vaak?<select id="f-freq">${[7, 6, 5, 4, 3, 2, 1].map(n => `<option value="${n}" ${+(row.freq ?? 7) === n ? 'selected' : ''}>${n === 7 ? 'Elke dag' : n + '× per week'}</option>`).join('')}</select></label><label>Telt vanaf<input id="f-start" type="date" required max="${now}" value="${v('start', now)}"></label></div>`, 'Opslaan', 'Stop met deze habit'],
+    habit: () => [id ? 'Habit aanpassen' : 'Nieuwe habit', `<label>Wat ga je doen?<input id="f-name" maxlength="40" required value="${v('name')}"></label><label>Hoe vaak?<select id="f-freq">${[7, 6, 5, 4, 3, 2, 1].map(n => `<option value="${n}" ${+(row.freq ?? 7) === n ? 'selected' : ''}>${n === 7 ? 'Elke dag' : n + '× per week'}</option>`).join('')}</select></label>`, 'Opslaan', 'Stop met deze habit'],
     goal: () => [id ? 'Goal bijwerken' : 'Nieuwe goal', `<label>Wat wil je bereiken?<input id="f-title" maxlength="60" required value="${v('title')}"></label><div class="two"><label>Streefgetal (mag leeg)<input id="f-target" inputmode="decimal" value="${v('target')}"></label><label>Eenheid<input id="f-unit" maxlength="12" placeholder="kg, boeken, km" value="${v('unit')}"></label><label>Begin<input id="f-from" inputmode="decimal" value="${v('from', 0)}"></label><label>Nu<input id="f-current" inputmode="decimal" value="${v('current', 0)}"></label></div><label>Deadline (mag leeg)<input id="f-due" type="date" value="${v('due')}"></label>${id && row.target == null ? `<label class="check"><input id="f-done" type="checkbox" ${row.done ? 'checked' : ''}>Gehaald</label>` : ''}`, 'Opslaan', 'Verwijder goal'],
     lift: () => [id ? 'Lift aanpassen' : 'PR loggen', `<label>Oefening<input id="f-exercise" list="lifts" maxlength="30" required value="${v('exercise')}"></label><div class="two"><label>Gewicht in kg<input id="f-kg" inputmode="decimal" required value="${v('kg')}"></label><label>Reps<input id="f-reps" inputmode="numeric" required value="${v('reps', 1)}"></label></div><label>Datum<input id="f-date" type="date" required max="${now}" value="${v('date', now)}"></label>`, 'Opslaan', 'Verwijder lift'],
     weight: () => [id ? 'Meting aanpassen' : 'Gewicht loggen', `<div class="two"><label>Gewicht in kg<input id="f-kg" inputmode="decimal" required value="${v('kg')}"></label><label>Datum<input id="f-date" type="date" required max="${now}" value="${v('date', now)}"></label></div>`, 'Opslaan', 'Verwijder meting'],
@@ -63,7 +63,7 @@ const closeForm = () => $('dlg').close();
 $('dlg').addEventListener('close', () => { form = null; });
 
 const submit = {
-  habit(x, id) { if (x.start > today()) return toast('De startdatum kan niet in de toekomst liggen.'); return save('habits', id, { name: x.name, freq: +x.freq, start: x.start }); },
+  habit(x, id) { return save('habits', id, { name: x.name, freq: +x.freq, start: store.data.habits[id]?.start ?? today() }); },
   goal(x, id) {
     const target = number(x.target);
     if (x.target && target == null) return toast('Vul bij het streefgetal een getal in.');
