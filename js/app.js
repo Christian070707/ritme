@@ -143,4 +143,13 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
 
 local.onChange(render);
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) {
+  const updating = !!navigator.serviceWorker.controller; // niet herladen bij het allereerste bezoek
+  let waiting = false;
+  const reload = () => { if (waiting && !form && store.data.members[store.me]) location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { waiting = updating; reload(); });
+  $('dlg').addEventListener('close', () => setTimeout(reload, 500)); // eerst het formulier laten opslaan
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(registration => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) registration.update().catch(() => {}); });
+  }).catch(() => {});
+}
