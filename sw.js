@@ -1,7 +1,7 @@
 // Laat de app ook zonder internet openen. Online krijg je altijd de nieuwste bestanden.
-const CACHE = 'ritme-1';
+const CACHE = 'ritme-2';
 const FILES = ['./', 'css/style.css', 'js/app.js', 'js/dates.js', 'js/score.js', 'js/store.js', 'js/demo.js', 'js/views.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png',
-  'fonts/barlow-latin-400-normal.woff2', 'fonts/barlow-latin-500-normal.woff2', 'fonts/barlow-latin-600-normal.woff2', 'fonts/barlow-condensed-latin-700-normal.woff2'];
+  'fonts/marcellus-latin-400-normal.woff2', 'fonts/instrument-sans-latin-400-normal.woff2', 'fonts/instrument-sans-latin-500-normal.woff2', 'fonts/instrument-sans-latin-600-normal.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(keys => Promise.all(keys.filter(k => k.startsWith('ritme-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

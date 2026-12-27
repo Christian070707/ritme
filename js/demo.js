@@ -31,8 +31,8 @@ export function demoData() {
     g4: { member: 'p3', title: 'Afvallen naar 80 kg', target: 80, unit: 'kg', from: 88, current: 85, due: addDays(now, 45) },
   };
   data.pushes = {
-    a: { from: 'p1', to: 'p0', text: 'Ga die gym in', at: Date.now() - 36e5 },
-    b: { from: 'p0', to: 'p5', text: 'Kom op, vandaag nog!', at: Date.now() - 9e6 },
+    a: { from: 'p1', to: 'p0', text: 'De gym wacht', at: Date.now() - 36e5 },
+    b: { from: 'p0', to: 'p5', text: 'Doe het vandaag nog', at: Date.now() - 9e6 },
   };
   return { me: 'p0', data };
 }

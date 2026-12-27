@@ -76,13 +76,13 @@ const submit = {
   profile: x => save('members', store.me, { name: x.name }),
   backup() {
     const url = URL.createObjectURL(new Blob([local.backup()], { type: 'application/json' }));
-    Object.assign(document.createElement('a'), { href: url, download: `ritme-${today()}.json` }).click();
+    Object.assign(document.createElement('a'), { href: url, download: `aurelius-${today()}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     return true;
   },
   async restore() {
     let backup;
-    try { backup = readBackup(await $('f-file').files[0].text()); } catch { return toast('Dit is geen back-up van Ritme.'); }
+    try { backup = readBackup(await $('f-file').files[0].text()); } catch { return toast('Dit is geen back-up van Aurelius.'); }
     if (saved(local.restore(backup))) toast('Back-up teruggezet.');
     return true;
   },

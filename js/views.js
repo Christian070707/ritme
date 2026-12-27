@@ -5,54 +5,63 @@ import { dayShare, goalShare, habitScore, habitsOf, isActive, isDone, monthScore
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 export const nl = n => Number(n).toLocaleString('nl-NL', { maximumFractionDigits: 1 });
 const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17.5 19.5 7"/></svg>';
-const member = (ui, id) => ui.data.members[id] || { name: 'Oud-lid', color: 4 };
-const color = n => 'c' + (Number(n) || 0) % 6;
-const avatar = (ui, id) => `<span class="avatar ${color(member(ui, id).color)}" aria-hidden="true">${esc([...(member(ui, id).name || '?')][0].toUpperCase())}</span>`;
+const member = (ui, id) => ui.data.members[id] || { name: 'Oud-lid' };
+const avatar = (ui, id) => `<span class="avatar" aria-hidden="true">${esc([...(member(ui, id).name || '?')][0].toUpperCase())}</span>`;
 const pct = s => s.pct == null ? '–' : s.pct + '%';
 const bar = share => `<div class="progress"><i style="width:${share * 100}%"></i></div>`;
 const head = (title, sub, extra = '', back = '') =>
   `<header><div class="wrap">${back ? `<button class="link" data-a="back">${back}</button>` : ''}<h1>${title}</h1><p class="dim">${sub}</p>${extra}</div></header>`;
 
-function plates(list) {
-  return `<div class="bar" role="img" aria-label="Score per habit: ${esc(list.map(p => `${p.name} ${Math.round(p.share * 100)}%`).join(', '))}">${list.map(p =>
-    `<span class="plate ${color(p.color)}" style="height:${44 + p.share * 106}px">${list.length < 8 ? Math.round(p.share * 100) : ''}</span>`).join('')}</div>`;
-}
-function barbell(ui, id, month) {
-  const list = habitsOf(ui.data, id).map((h, i) => ({ name: h.name, color: i, ...habitScore(ui.data, h, month) })).filter(h => h.goal);
-  return list.length ? plates(list.map(h => ({ ...h, share: h.hit / h.goal }))) : '';
-}
-function heat(ui, id, month) {
+/** Zuil met een groef per dag. De hoogte is het deel van de habits dat die dag gedaan is. */
+function flutes(ui, id, month) {
   const habits = habitsOf(ui.data, id), now = today();
-  return `<div class="heat" aria-hidden="true">${monthDays(month).map(day => {
-    const s = day > now ? 0 : dayShare(ui.data, habits, day);
-    return `<i class="${day > now ? 'later' : s > .74 ? 'l3' : s > .4 ? 'l2' : s ? 'l1' : ''}"></i>`;
-  }).join('')}</div>`;
+  return `<div class="flutes" aria-hidden="true">${monthDays(month).map(day =>
+    `<i ${day > now ? 'class="later"' : ''} style="--s:${day > now ? 0 : dayShare(ui.data, habits, day)}"></i>`).join('')}</div>`;
 }
 const monthPicker = ui => `<div class="row"><button class="link" id="month-prev" data-a="month" data-v="-1">Vorige</button><h2 class="grow" style="text-align:center">${monthName(ui.month)}</h2><button class="link" id="month-next" data-a="month" data-v="1" ${ui.month >= today().slice(0, 7) ? 'disabled' : ''}>Volgende</button></div>`;
 const often = h => h.freq < 7 ? `${h.freq}× per week` : 'elke dag';
 
+const COLUMN = `<svg viewBox="0 0 230 330" preserveAspectRatio="xMaxYMin slice" aria-hidden="true"><defs>
+  <linearGradient id="stone"><stop offset="0" stop-color="#f6f3f1"/><stop offset=".55" stop-color="#cfc8c8"/><stop offset="1" stop-color="#7d6b74"/></linearGradient>
+  <linearGradient id="flute"><stop offset="0" stop-color="#3a1220" stop-opacity=".5"/><stop offset="1" stop-color="#3a1220" stop-opacity=".08"/></linearGradient></defs>
+  <path fill="url(#stone)" d="M22 40h186v24H22zM30 68h170c-4 20-18 30-32 34H62c-14-4-28-14-32-34zM62 106h106v7H62zM64 117h102l8 230H56z"/>
+  <path fill="#3a1220" opacity=".28" d="M30 64h170v4H30zM62 102h106v4H62zM64 113h102v4H64z"/>
+  <path fill="url(#flute)" d="${[[67, 6], [77, 9], [90, 12], [106, 14], [124, 12], [140, 9], [153, 6]].map(([x, w]) => { const f = n => (115 + (n - 115) * 1.16).toFixed(1); return `M${x} 134a${w / 2} 9 0 0 1 ${w} 0L${f(x + w)} 347H${f(x)}z`; }).join('')}"/></svg>`;
+
 export function welcome() {
-  const sample = [1, .8, .65, .9, .5].map((share, color) => `<span class="plate ${'c' + color}" style="height:${44 + share * 106}px"></span>`).join('');
-  return head('Ritme', 'Samen consistent, maand na maand', `<div class="bar" aria-hidden="true">${sample}</div>`) + `<div class="wrap">
-    <section><h2>Begin met je profiel</h2><p style="margin:8px 0 16px">Vink je habits af en zie je score voor de maand. Eén gemiste dag gooit niks weg.</p>
+  return `<header class="hero">${COLUMN}<div class="wrap"><h1>Aurelius tribe</h1><p class="dim" style="max-width:11em">Doe wat je je voornam, maand na maand.</p></div></header><div class="wrap">
+    <section><h2>Maak je profiel</h2><p style="margin:8px 0 16px">Vink je habits af en zie hoe consistent je maand is. Eén gemiste dag maakt je maand niet stuk.</p>
     <form id="join"><label>Je naam<input id="join-name" maxlength="24" autocomplete="given-name" required></label><button class="btn">Beginnen</button></form></section>
-    <section class="chips"><button data-a="demo">Bekijk eerst een voorbeeld</button><button data-a="form" data-v="restore">Back-up terugzetten</button></section></div>`;
+    <section class="chips"><button data-a="demo">Bekijk een voorbeeld</button><button data-a="form" data-v="restore">Back-up terugzetten</button></section></div>`;
 }
+
+// Marcus Aurelius, Overpeinzingen. Vrij vertaald naar de Engelse vertaling van George Long (1862).
+const QUOTES = [
+  ['Praat niet langer over hoe een goed mens moet zijn. Wees er een.', 'X.16'],
+  ['Sta je met tegenzin op, bedenk dan: ik sta op om het werk van een mens te doen.', 'V.1'],
+  ['Zoals je gewoonlijk denkt, zo wordt ook je karakter.', 'V.16'],
+  ['Wat het werk in de weg staat, helpt het vooruit.', 'V.20'],
+  ['Is het niet juist, doe het niet. Is het niet waar, zeg het niet.', 'XII.17'],
+  ['De beste wraak is niet te worden als wie je onrecht deed.', 'VI.6'],
+  ['Laat het oordeel weg, en de klacht "mij is iets aangedaan" verdwijnt mee.', 'IV.7'],
+];
 
 export function todayView(ui) {
   const { data, me, day } = ui, now = today(), month = now.slice(0, 7);
   const score = monthScore(data, me, month), last = monthScore(data, me, addMonths(month, -1));
   const all = habitsOf(data, me), habits = all.filter(h => isActive(h, day));
   const inbox = rows(data.pushes).filter(p => p.to === me && Date.now() - p.at < 3 * 864e5).sort((a, b) => b.at - a.at).slice(0, 3);
+  const quote = QUOTES[weekday(now)];
   const sub = score.pct == null ? 'Je score verschijnt na je eerste vinkje.' : `${score.hit} van ${score.goal} gehaald${last.pct == null ? '' : `, vorige maand ${last.pct}%`}`;
-  return head(`${esc(member(ui, me).name)}, ${format(now, { month: 'long' })}`, sub, `<div class="num big">${pct(score)}</div>${barbell(ui, me, month)}`) + `<div class="wrap">
-    ${inbox.length ? `<section>${inbox.map(p => `<div class="msg"><b>${esc(member(ui, p.from).name)}</b>: ${esc(p.text)}</div>`).join('')}</section>` : ''}
+  return head(`${esc(member(ui, me).name)}, ${format(now, { month: 'long' })}`, sub, `<div class="num big">${pct(score)}</div>${flutes(ui, me, month)}`) + `<div class="wrap">
+    ${inbox.length ? `<section><h2>Voor jou</h2><div style="height:8px"></div>${inbox.map(p => `<div class="msg"><b>${esc(member(ui, p.from).name)}</b>: ${esc(p.text)}</div>`).join('')}</section>` : ''}
     <section><div class="days">${[6, 5, 4, 3, 2, 1, 0].map(i => { const d = addDays(now, -i); return `<button id="day-${i}" data-a="day" data-v="${d}" aria-pressed="${d === day}">${format(d, { weekday: 'short' })}<b>${+d.slice(8)}</b></button>`; }).join('')}</div></section>
     <section><div class="row"><h2 class="grow">${day === now ? 'Vandaag' : format(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h2><button class="btn sm" id="new-habit" data-a="form" data-v="habit">Habit toevoegen</button></div>
     ${habits.length ? `<ul>${habits.map(h => {
-      const id = esc(h.id), week = h.freq < 7 ? `${weekCount(data, h, day)} van ${h.freq} deze week, ` : '';
-      return `<li class="row"><span class="swatch ${color(all.findIndex(x => x.id === h.id))}"></span><button class="open" id="open-${id}" data-a="habit" data-id="${id}"><span class="name">${esc(h.name)}</span><br><span class="dim">${week}${habitScore(data, h, day.slice(0, 7)).done} keer in ${format(day, { month: 'long' })}</span></button><button class="tick" id="tick-${id}" data-a="tick" data-id="${id}" data-v="${day}" aria-pressed="${isDone(data, h, day)}" aria-label="${esc(h.name)} gedaan">${CHECK}</button></li>`;
-    }).join('')}</ul>` : `<div class="empty"><p>${all.length ? 'Op deze dag liep er geen habit.' : 'Kies een paar habits die je deze maand wilt volhouden. Drie is genoeg om mee te beginnen.'}</p><div class="chips flat">${['Gym', 'Lezen', 'Op tijd slapen', 'Studeren'].map(n => `<button data-a="form" data-v="habit" data-n="${n}">${n}</button>`).join('')}</div></div>`}</section></div>`;
+      const id = esc(h.id), week = h.freq < 7 ? `${weekCount(data, h, day)} van ${h.freq} deze week, ` : '', s = habitScore(data, h, day.slice(0, 7));
+      return `<li class="row"><button class="open" id="open-${id}" data-a="habit" data-id="${id}"><span class="name">${esc(h.name)}</span><br><span class="dim">${week}${s.goal ? Math.round(100 * s.hit / s.goal) + '% deze maand' : 'nog geen score'}</span></button><button class="tick" id="tick-${id}" data-a="tick" data-id="${id}" data-v="${day}" aria-pressed="${isDone(data, h, day)}" aria-label="${esc(h.name)} gedaan">${CHECK}</button></li>`;
+    }).join('')}</ul>` : `<div class="empty"><p>${all.length ? 'Op deze dag liep er geen habit.' : 'Kies een paar habits die je deze maand wilt volhouden. Drie is genoeg om mee te beginnen.'}</p><div class="chips flat">${['Gym', 'Lezen', 'Op tijd slapen', 'Studeren'].map(n => `<button data-a="form" data-v="habit" data-n="${n}">${n}</button>`).join('')}</div></div>`}</section>
+    <div class="quote"><p>${quote[0]}</p><p class="dim" style="margin-top:8px">Marcus Aurelius, Overpeinzingen ${quote[1]}</p></div></div>`;
 }
 
 export function habitView(ui) {
@@ -74,13 +83,13 @@ export function groupView(ui) {
     ...rows(data.pushes).map(p => ({ at: p.at, html: `<b>${esc(member(ui, p.from).name)}</b> aan ${esc(member(ui, p.to).name)}: ${esc(p.text)}` })),
     ...rows(data.lifts).filter(l => l.at).map(l => ({ at: l.at, html: `<b>${esc(member(ui, l.member).name)}</b> logde ${esc(l.exercise)}: ${nl(l.kg)} kg × ${+l.reps}` })),
   ].sort((a, b) => b.at - a.at).slice(0, 10);
-  return head('Groep', average == null ? 'Nog geen scores deze maand' : people.length > 1 ? `Samen gemiddeld ${average}% consistent` : 'Je bent nu nog alleen') + `<div class="wrap"><section>${monthPicker(ui)}
+  return head('Aurelius tribe', average == null ? 'Nog geen scores deze maand' : people.length > 1 ? `Samen gemiddeld ${average}% consistent` : 'Je bent nu nog alleen') + `<div class="wrap"><section>${monthPicker(ui)}
     <ul>${people.map(p => {
       const habits = habitsOf(data, p.id).filter(h => isActive(h, now)), diff = p.score.pct != null && p.last.pct != null ? p.score.pct - p.last.pct : null;
       const status = month === now.slice(0, 7) ? `Vandaag ${habits.filter(h => isDone(data, h, now)).length} van ${habits.length}` : `${p.score.hit} van ${p.score.goal} gehaald`;
-      return `<li><button class="person" id="person-${esc(p.id)}" data-a="person" data-id="${esc(p.id)}"><span class="row">${avatar(ui, p.id)}<span class="grow"><span class="name">${esc(p.name)}${p.id === me ? ' (jij)' : ''}</span><br><span class="dim">${status}${diff == null ? '' : `, ${diff >= 0 ? '+' : ''}${diff} sinds vorige maand`}</span></span><span class="num">${pct(p.score)}</span></span>${heat(ui, p.id, month)}</button></li>`;
+      return `<li><button class="person" id="person-${esc(p.id)}" data-a="person" data-id="${esc(p.id)}"><span class="row">${avatar(ui, p.id)}<span class="grow"><span class="name">${esc(p.name)}${p.id === me ? ' (jij)' : ''}</span><br><span class="dim">${status}${diff == null ? '' : `, ${diff >= 0 ? '+' : ''}${diff} sinds vorige maand`}</span></span><span class="num">${pct(p.score)}</span></span>${flutes(ui, p.id, month)}</button></li>`;
     }).join('')}</ul>
-    <p class="dim" style="margin-top:10px">Elk blokje is een dag: hoe voller de kleur, hoe meer habits gedaan. De score zet wat je haalde tegenover wat je je voornam.</p></section>
+    <p class="dim" style="margin-top:10px">Elke streep is een dag: hoe hoger, hoe meer habits gedaan. De score zet wat je haalde tegenover wat je je voornam.</p></section>
     ${ui.kind === 'local' ? `<section><h2>Je vrienden</h2><div class="empty"><p>Je gegevens staan nu alleen op dit toestel. Zodra de groep online is gekoppeld, zie je hier iedereen.</p><button class="btn alt" style="background:var(--bg)" data-a="demo">Bekijk hoe dat eruitziet</button></div></section>` : ''}
     ${news.length ? `<section><h2>Laatste nieuws</h2>${news.map(n => `<div class="msg">${n.html}<br><span class="dim">${new Date(n.at).toLocaleString('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>`).join('')}</section>` : ''}</div>`;
 }
@@ -89,10 +98,10 @@ export function personView(ui) {
   const { data, me, month, person } = ui, s = monthScore(data, person, month), all = habitsOf(data, person);
   const habits = all.filter(h => habitScore(data, h, month).goal || isActive(h, today()));
   const best = Object.values(rows(data.lifts).filter(l => l.member === person).reduce((o, l) => { const k = l.exercise.toLowerCase(); if (!o[k] || oneRepMax(l) > oneRepMax(o[k])) o[k] = l; return o; }, {}));
-  return head(esc(member(ui, person).name), `${s.hit} van ${s.goal} gehaald in ${monthName(month)}`, `<div class="num big">${pct(s)}</div>${barbell(ui, person, month)}`, 'Terug naar de groep') + `<div class="wrap">
+  return head(esc(member(ui, person).name), `${s.hit} van ${s.goal} gehaald in ${monthName(month)}`, `<div class="num big">${pct(s)}</div>${flutes(ui, person, month)}`, 'Terug naar de groep') + `<div class="wrap">
     <section>${person === me ? `<div class="chips flat"><button data-a="form" data-v="profile">Naam aanpassen</button>${ui.kind === 'local' ? '<button data-a="form" data-v="backup">Back-up maken</button><button data-a="form" data-v="restore">Back-up terugzetten</button>' : ''}</div>`
-      : `<h2>Geef een push</h2><div class="chips">${['Kom op, vandaag nog!', 'Ga die gym in', 'Sterk bezig, hou vol', 'Je zakt weg, pak het op'].map(t => `<button data-a="push" data-v="${t}">${t}</button>`).join('')}<button data-a="form" data-v="push">Eigen tekst</button></div>`}</section>
-    <section>${monthPicker(ui)}${heat(ui, person, month)}<ul>${habits.map(h => { const r = habitScore(data, h, month); return `<li class="row"><span class="swatch ${color(all.findIndex(x => x.id === h.id))}"></span><span class="name grow">${esc(h.name)}</span><span class="dim">${often(h)}</span><b>${r.hit}/${r.goal}</b></li>`; }).join('') || '<li class="dim">Nog geen habits.</li>'}</ul></section>
+      : `<h2>Geef een push</h2><div class="chips">${['Doe het vandaag nog', 'Je verslapt, herpak je', 'Sterk, hou vol', 'De gym wacht'].map(t => `<button data-a="push" data-v="${t}">${t}</button>`).join('')}<button data-a="form" data-v="push">Eigen tekst</button></div>`}</section>
+    <section>${monthPicker(ui)}<ul>${habits.map(h => { const r = habitScore(data, h, month); return `<li class="row"><span class="name grow">${esc(h.name)}</span><span class="dim">${often(h)}</span><b>${r.hit}/${r.goal}</b></li>`; }).join('') || '<li class="dim">Nog geen habits.</li>'}</ul></section>
     <section><h2>Goals</h2>${goalList(ui, rows(data.goals).filter(g => g.member === person))}</section>
     <section><h2>Beste lifts</h2><ul>${best.map(l => `<li class="row"><span class="name grow">${esc(l.exercise)}</span><b>${nl(l.kg)} kg × ${+l.reps}</b></li>`).join('') || '<li class="dim">Nog geen lifts.</li>'}</ul></section></div>`;
 }

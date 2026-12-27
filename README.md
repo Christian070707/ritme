@@ -1,4 +1,4 @@
-# Ritme
+# Aurelius tribe
 
 Habits, goals en gym PR's voor een kleine groep, met een consistentiescore per maand in plaats van streaks.
 
