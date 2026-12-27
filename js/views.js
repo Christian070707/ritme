@@ -46,6 +46,10 @@ const QUOTES = [
   ['Laat het oordeel weg, en de klacht "mij is iets aangedaan" verdwijnt mee.', 'IV.7'],
 ];
 
+function dayStrip(day) {
+  return `<div class="days">${[6, 5, 4, 3, 2, 1, 0].map(i => { const d = addDays(today(), -i); return `<button id="day-${i}" data-a="day" data-v="${d}" aria-pressed="${d === day}">${format(d, { weekday: 'short' })}<b>${+d.slice(8)}</b></button>`; }).join('')}</div>`;
+}
+
 export function todayView(ui) {
   const { data, me, day } = ui, now = today(), month = now.slice(0, 7);
   const score = monthScore(data, me, month), last = monthScore(data, me, addMonths(month, -1));
@@ -55,12 +59,12 @@ export function todayView(ui) {
   const sub = score.pct == null ? 'Je score verschijnt na je eerste vinkje.' : `${score.hit} van ${score.goal} gehaald${last.pct == null ? '' : `, vorige maand ${last.pct}%`}`;
   return head(`${esc(member(ui, me).name)}, ${format(now, { month: 'long' })}`, sub, `<div class="num big">${pct(score)}</div>${flutes(ui, me, month)}`) + `<div class="wrap">
     ${inbox.length ? `<section><h2>Voor jou</h2><div style="height:8px"></div>${inbox.map(p => `<div class="msg"><b>${esc(member(ui, p.from).name)}</b>: ${esc(p.text)}</div>`).join('')}</section>` : ''}
-    <section><div class="days">${[6, 5, 4, 3, 2, 1, 0].map(i => { const d = addDays(now, -i); return `<button id="day-${i}" data-a="day" data-v="${d}" aria-pressed="${d === day}">${format(d, { weekday: 'short' })}<b>${+d.slice(8)}</b></button>`; }).join('')}</div></section>
+    <section>${dayStrip(day)}</section>
     <section><div class="row"><h2 class="grow">${day === now ? 'Vandaag' : format(day, { weekday: 'long', day: 'numeric', month: 'long' })}</h2><button class="btn sm" id="new-habit" data-a="form" data-v="habit">Habit toevoegen</button></div>
     ${habits.length ? `<ul>${habits.map(h => {
       const id = esc(h.id), week = h.freq < 7 ? `${weekCount(data, h, day)} van ${h.freq} deze week, ` : '', s = habitScore(data, h, day.slice(0, 7));
       return `<li class="row"><button class="open" id="open-${id}" data-a="habit" data-id="${id}"><span class="name">${esc(h.name)}</span><br><span class="dim">${week}${s.goal ? Math.round(100 * s.hit / s.goal) + '% deze maand' : 'nog geen score'}</span></button><button class="tick" id="tick-${id}" data-a="tick" data-id="${id}" data-v="${day}" aria-pressed="${isDone(data, h, day)}" aria-label="${esc(h.name)} gedaan">${CHECK}</button></li>`;
-    }).join('')}</ul>` : `<div class="empty"><p>${all.length ? 'Op deze dag liep er geen habit.' : 'Kies een paar habits die je deze maand wilt volhouden. Drie is genoeg om mee te beginnen.'}</p><div class="chips flat">${['Gym', 'Lezen', 'Op tijd slapen', 'Studeren'].map(n => `<button data-a="form" data-v="habit" data-n="${n}">${n}</button>`).join('')}</div></div>`}</section>
+    }).join('')}</ul>` : `<div class="empty"><p>${all.length ? 'Op deze dag liep er geen habit.' : 'Je hebt nog geen habits. Begin met de drie van de groep: lezen, mediteren of bidden, en gratitude.'}</p>${all.length ? '' : '<button class="btn" data-a="defaults">Voeg deze drie toe</button>'}</div>`}</section>
     <div class="quote"><p>${quote[0]}</p><p class="dim" style="margin-top:8px">Marcus Aurelius, Overpeinzingen ${quote[1]}</p></div></div>`;
 }
 
@@ -82,6 +86,7 @@ export function groupView(ui) {
   const news = [
     ...rows(data.pushes).map(p => ({ at: p.at, html: `<b>${esc(member(ui, p.from).name)}</b> aan ${esc(member(ui, p.to).name)}: ${esc(p.text)}` })),
     ...rows(data.lifts).filter(l => l.at).map(l => ({ at: l.at, html: `<b>${esc(member(ui, l.member).name)}</b> logde ${esc(l.exercise)}: ${nl(l.kg)} kg × ${+l.reps}` })),
+    ...rows(data.workouts).filter(w => w.at).map(w => ({ at: w.at, html: `<b>${esc(member(ui, w.member).name)}</b> trainde ${esc(w.sport)}${amount(w) ? ': ' + amount(w) : ''}` })),
   ].sort((a, b) => b.at - a.at).slice(0, 10);
   return head('Aurelius tribe', average == null ? 'Nog geen scores deze maand' : people.length > 1 ? `Samen gemiddeld ${average}% consistent` : 'Je bent nu nog alleen') + `<div class="wrap"><section>${monthPicker(ui)}
     <ul>${people.map(p => {
@@ -98,12 +103,15 @@ export function personView(ui) {
   const { data, me, month, person } = ui, s = monthScore(data, person, month), all = habitsOf(data, person);
   const habits = all.filter(h => habitScore(data, h, month).goal || isActive(h, today()));
   const best = Object.values(rows(data.lifts).filter(l => l.member === person).reduce((o, l) => { const k = l.exercise.toLowerCase(); if (!o[k] || oneRepMax(l) > oneRepMax(o[k])) o[k] = l; return o; }, {}));
+  const who = member(ui, person), weight = byDate(rows(data.weights).filter(w => w.member === person)).at(-1), kcal = rows(data.food).filter(f => f.member === person && f.date === today()).reduce((n, f) => n + f.kcal, 0);
+  const body = who.share || person === me ? `${weight ? `<li class="row"><span class="grow">Gewicht</span><b>${nl(weight.kg)} kg${who.goalWeight ? `, doel ${nl(who.goalWeight)}` : ''}</b></li>` : ''}${kcal ? `<li class="row"><span class="grow">Vandaag gegeten</span><b>${nl(kcal)} kcal</b></li>` : ''}` : '';
   return head(esc(member(ui, person).name), `${s.hit} van ${s.goal} gehaald in ${monthName(month)}`, `<div class="num big">${pct(s)}</div>${flutes(ui, person, month)}`, 'Terug naar de groep') + `<div class="wrap">
-    <section>${person === me ? `<div class="chips flat"><button data-a="form" data-v="profile">Naam aanpassen</button>${ui.kind === 'local' ? '<button data-a="form" data-v="backup">Back-up maken</button><button data-a="form" data-v="restore">Back-up terugzetten</button>' : ''}</div>`
+    <section>${person === me ? `<div class="chips flat"><button data-a="form" data-v="profile">Profiel aanpassen</button>${ui.kind === 'local' ? '<button data-a="form" data-v="backup">Back-up maken</button><button data-a="form" data-v="restore">Back-up terugzetten</button>' : ''}</div>`
       : `<h2>Geef een push</h2><div class="chips">${['Doe het vandaag nog', 'Je verslapt, herpak je', 'Sterk, hou vol', 'De gym wacht'].map(t => `<button data-a="push" data-v="${t}">${t}</button>`).join('')}<button data-a="form" data-v="push">Eigen tekst</button></div>`}</section>
     <section>${monthPicker(ui)}<ul>${habits.map(h => { const r = habitScore(data, h, month); return `<li class="row"><span class="name grow">${esc(h.name)}</span><span class="dim">${often(h)}</span><b>${r.hit}/${r.goal}</b></li>`; }).join('') || '<li class="dim">Nog geen habits.</li>'}</ul></section>
     <section><h2>Goals</h2>${goalList(ui, rows(data.goals).filter(g => g.member === person))}</section>
-    <section><h2>Beste lifts</h2><ul>${best.map(l => `<li class="row"><span class="name grow">${esc(l.exercise)}</span><b>${nl(l.kg)} kg × ${+l.reps}</b></li>`).join('') || '<li class="dim">Nog geen lifts.</li>'}</ul></section></div>`;
+    <section><h2>Beste lifts</h2><ul>${best.map(l => `<li class="row"><span class="name grow">${esc(l.exercise)}</span><b>${nl(l.kg)} kg × ${+l.reps}</b></li>`).join('') || '<li class="dim">Nog geen lifts.</li>'}</ul></section>
+    <section><h2>Sport en lichaam</h2><ul><li class="row"><span class="grow">Trainingen in ${monthName(month)}</span><b>${rows(data.workouts).filter(w => w.member === person && w.date.startsWith(month)).length}</b></li>${body}</ul></section></div>`;
 }
 
 function goalList(ui, goals, names) {
@@ -118,25 +126,67 @@ function goalList(ui, goals, names) {
 }
 export const goalsView = ui => head('Goals', 'Waar je naartoe werkt') + `<div class="wrap"><section><div class="row"><div class="chips flat grow"><button id="goals-mine" data-a="mine" data-v="1" aria-pressed="${ui.mine}">Van mij</button><button id="goals-all" data-a="mine" aria-pressed="${!ui.mine}">Iedereen</button></div><button class="btn sm" id="new-goal" data-a="form" data-v="goal">Toevoegen</button></div>${goalList(ui, rows(ui.data.goals).filter(g => !ui.mine || g.member === ui.me), !ui.mine)}</section></div>`;
 
-export function liftsView(ui) {
+function liftsPart(ui) {
   const { data, me } = ui, lifts = rows(data.lifts);
   const exercises = [...new Map(lifts.map(l => [l.exercise.toLowerCase(), l.exercise]))].sort((a, b) => a[0].localeCompare(b[0]));
   const now = exercises.find(e => e[0] === ui.exercise) || exercises[0];
   const here = now ? lifts.filter(l => l.exercise.toLowerCase() === now[0]) : [];
   const rank = rows(data.members).map(m => here.filter(l => l.member === m.id).sort((a, b) => oneRepMax(b) - oneRepMax(a))[0]).filter(Boolean).sort((a, b) => oneRepMax(b) - oneRepMax(a));
   const mine = here.filter(l => l.member === me).sort((a, b) => b.date.localeCompare(a.date));
-  return head("Gym PR's", 'Wie tilt wat, per oefening') + `<div class="wrap"><section><div class="row"><h2 class="grow">${now ? esc(now[1]) : 'Nog geen lifts'}</h2><button class="btn sm" id="new-lift" data-a="form" data-v="lift">PR loggen</button></div>
+  return `<section><div class="row"><h2 class="grow">${now ? esc(now[1]) : 'Nog geen lifts'}</h2><button class="btn sm" id="new-lift" data-a="form" data-v="lift">PR loggen</button></div>
     ${now ? `<div class="chips">${exercises.map((e, i) => `<button id="ex-${i}" data-a="exercise" data-v="${esc(e[0])}" aria-pressed="${e === now}">${esc(e[1])}</button>`).join('')}</div>
     <ul>${rank.map(l => `<li><div class="row">${avatar(ui, l.member)}<span class="grow"><span class="name">${esc(member(ui, l.member).name)}</span><br><span class="dim">${nl(l.kg)} kg × ${+l.reps}, ${format(l.date, { day: 'numeric', month: 'short' })}</span></span><span class="num">${Math.round(oneRepMax(l))}<small> kg</small></span></div>${bar(oneRepMax(l) / oneRepMax(rank[0]))}</li>`).join('')}</ul>
     <p class="dim" style="margin-top:10px">Het grote getal is je geschatte 1RM: het gewicht dat je één keer zou kunnen tillen.</p>` : '<div class="empty"><p>Log je eerste lift, dan verschijnt hier de ranglijst.</p></div>'}</section>
-    ${mine.length ? `<section><h2>Jouw geschiedenis</h2><ul>${mine.map(l => `<li class="row"><span class="grow">${format(l.date, { day: 'numeric', month: 'long', year: 'numeric' })}</span><b>${nl(l.kg)} kg × ${+l.reps}</b><button class="link" data-a="form" data-v="lift" data-id="${esc(l.id)}">Wijzig</button></li>`).join('')}</ul></section>` : ''}</div>`;
+    ${mine.length ? `<section><h2>Jouw geschiedenis</h2><ul>${mine.map(l => `<li class="row"><span class="grow">${format(l.date, { day: 'numeric', month: 'long', year: 'numeric' })}</span><b>${nl(l.kg)} kg × ${+l.reps}</b><button class="link" data-a="form" data-v="lift" data-id="${esc(l.id)}">Wijzig</button></li>`).join('')}</ul></section>` : ''}`;
 }
+
+
+const dateLong = d => format(d, { weekday: 'short', day: 'numeric', month: 'long' });
+const edit = (kind, id) => `<button class="link" data-a="form" data-v="${kind}" data-id="${esc(id)}">Wijzig</button>`;
+const byDate = list => list.sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0));
+
+function weightChart(list, goal) {
+  const values = [...list.map(w => w.kg), ...(goal ? [goal] : [])], low = Math.min(...values) - .5, high = Math.max(...values) + .5;
+  const span = daysBetween(list[0].date, list.at(-1).date) || 1, y = kg => 100 - 100 * (kg - low) / (high - low);
+  return `<div class="chart" role="img" aria-label="Gewicht van ${nl(list[0].kg)} naar ${nl(list.at(-1).kg)} kg"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${goal ? `<path class="goal" d="M0 ${y(goal)}H100"/>` : ''}<path d="M${list.map(w => `${100 * daysBetween(list[0].date, w.date) / span} ${y(w.kg)}`).join('L')}"/></svg></div>
+    <div class="row dim"><span class="grow">${format(list[0].date, { day: 'numeric', month: 'short' })}, ${nl(list[0].kg)} kg</span><span>${format(list.at(-1).date, { day: 'numeric', month: 'short' })}, ${nl(list.at(-1).kg)} kg</span></div>${goal ? '<p class="dim">De stippellijn is je doel.</p>' : ''}`;
+}
+function weightPart(ui) {
+  const mine = byDate(rows(ui.data.weights).filter(w => w.member === ui.me)), goal = member(ui, ui.me).goalWeight, last = mine.at(-1);
+  const recent = mine.filter(w => w.date >= addDays(today(), -120)), left = last && goal ? Math.abs(last.kg - goal) : null;
+  return `<section><div class="row"><h2 class="grow">Lichaamsgewicht</h2><button class="btn sm" data-a="form" data-v="weight">Gewicht loggen</button></div>
+    ${last ? `<div class="num big">${nl(last.kg)}<small> kg</small></div><p class="dim">${goal ? left < .05 ? 'Je doel is bereikt.' : `Nog ${nl(left)} kg tot je doel van ${nl(goal)} kg` : dateLong(last.date)}</p>${recent.length > 1 ? weightChart(recent, goal) : ''}` : '<div class="empty"><p>Log je gewicht een keer per week, dan zie je hier de lijn ontstaan.</p></div>'}
+    <div class="chips"><button data-a="form" data-v="weightGoal">${goal ? 'Doelgewicht aanpassen' : 'Doelgewicht instellen'}</button></div></section>
+    ${mine.length ? `<section><h2>Metingen</h2><ul>${mine.slice(-15).reverse().map(w => `<li class="row"><span class="grow">${dateLong(w.date)}</span><b>${nl(w.kg)} kg</b>${edit('weight', w.id)}</li>`).join('')}</ul></section>` : ''}${privacy(ui)}`;
+}
+function foodPart(ui) {
+  const { data, me, day } = ui, { kcalGoal, proteinGoal } = member(ui, me), all = byDate(rows(data.food).filter(f => f.member === me)), list = all.filter(f => f.date === day);
+  const sum = key => list.reduce((n, f) => n + (f[key] || 0), 0), kcal = sum('kcal'), protein = sum('protein');
+  const often = [...new Map(all.map(f => [f.name.toLowerCase(), f])).values()].slice(-6).reverse();
+  return `<section>${dayStrip(day)}</section><section><div class="row"><h2 class="grow">${day === today() ? 'Vandaag' : dateLong(day)}</h2><button class="btn sm" data-a="form" data-v="food">Eten toevoegen</button></div>
+    <div class="num big">${nl(kcal)}<small> kcal</small></div>${kcalGoal ? `<p class="dim">${kcal <= kcalGoal ? `Nog ${nl(kcalGoal - kcal)} tot je doel van ${nl(kcalGoal)}` : `${nl(kcal - kcalGoal)} boven je doel van ${nl(kcalGoal)}`}</p>${bar(Math.min(1, kcal / kcalGoal))}` : ''}
+    ${protein || proteinGoal ? `<p style="margin-top:14px"><b>${nl(protein)} g eiwit</b>${proteinGoal ? ` <span class="dim">van ${nl(proteinGoal)} g</span>` : ''}</p>${proteinGoal ? bar(Math.min(1, protein / proteinGoal)) : ''}` : ''}
+    ${list.length ? `<ul style="margin-top:18px">${list.map(f => `<li class="row"><span class="name grow">${esc(f.name)}</span><span class="dim">${f.protein ? nl(f.protein) + ' g eiwit' : ''}</span><b>${nl(f.kcal)}</b>${edit('food', f.id)}</li>`).join('')}</ul>` : ''}
+    <div class="chips"><button data-a="form" data-v="foodGoal">${kcalGoal || proteinGoal ? 'Dagdoel aanpassen' : 'Dagdoel instellen'}</button></div></section>
+    ${often.length ? `<section><h2>Snel opnieuw</h2><div class="chips">${often.map(f => `<button data-a="again" data-id="${esc(f.id)}">${esc(f.name)}, ${nl(f.kcal)}</button>`).join('')}</div></section>` : ''}${privacy(ui)}`;
+}
+const privacy = ui => `<section><p class="dim">${member(ui, ui.me).share ? 'Je deelt je gewicht en dagtotaal met de groep.' : 'Gewicht en voeding zijn alleen voor jou.'}</p><button class="link" data-a="form" data-v="profile">Aanpassen</button></section>`;
+
+const amount = w => [w.minutes ? `${nl(w.minutes)} min` : '', w.km ? `${nl(w.km)} km` : ''].filter(Boolean).join(', ');
+function sportPart(ui) {
+  const { data, me } = ui, month = today().slice(0, 7), all = byDate(rows(data.workouts)), now = all.filter(w => w.date.startsWith(month)), mine = all.filter(w => w.member === me).reverse();
+  const rank = rows(data.members).map(m => { const list = now.filter(w => w.member === m.id); return { id: m.id, name: m.name, n: list.length, minutes: list.reduce((s, w) => s + (w.minutes || 0), 0) }; }).filter(m => m.n).sort((a, b) => b.n - a.n || b.minutes - a.minutes);
+  return `<section><div class="row"><h2 class="grow">Trainingen in ${format(month + '-01', { month: 'long' })}</h2><button class="btn sm" data-a="form" data-v="workout">Loggen</button></div>
+    ${rank.length ? `<ul>${rank.map(m => `<li><div class="row">${avatar(ui, m.id)}<span class="grow"><span class="name">${esc(m.name)}</span><br><span class="dim">${m.minutes ? `${nl(m.minutes / 60)} uur in totaal` : 'geen tijd gelogd'}</span></span><span class="num">${m.n}</span></div>${bar(m.n / rank[0].n)}</li>`).join('')}</ul>` : '<div class="empty"><p>Hardlopen, voetbal, een gymsessie: log hier elke training.</p></div>'}</section>
+    ${mine.length ? `<section><h2>Jouw trainingen</h2><ul>${mine.slice(0, 20).map(w => `<li class="row"><span class="grow"><span class="name">${esc(w.sport)}</span><br><span class="dim">${dateLong(w.date)}</span></span><b>${amount(w)}</b>${edit('workout', w.id)}</li>`).join('')}</ul></section>` : ''}`;
+}
+export const gymView = ui => head('Gym', { lifts: "PR's per oefening", weight: 'Je gewicht en waar je heen wilt', food: 'Calorieën en eiwit per dag', sport: 'Alles wat je traint' }[ui.gym]) + `<div class="wrap"><div class="tabs">${[['lifts', "PR's"], ['weight', 'Gewicht'], ['food', 'Voeding'], ['sport', 'Sport']].map(([id, name]) => `<button id="gym-${id}" data-a="gym" data-v="${id}" aria-pressed="${ui.gym === id}">${name}</button>`).join('')}</div>${{ lifts: liftsPart, weight: weightPart, food: foodPart, sport: sportPart }[ui.gym](ui)}</div>`;
 
 const ICONS = {
   today: '<circle cx="12" cy="12" r="9"/><path d="m8 12.500 3 3 5-6"/>',
   group: '<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2.300.8 3.500 2.700 3.500 5.500"/>',
   goals: '<path d="M5 21V4h13l-3 4 3 4H5"/>',
-  lifts: '<path d="M2 12h20M6 6v12M18 6v12M9.500 8.500v7M14.500 8.500v7"/>',
+  gym: '<path d="M2 12h20M6 6v12M18 6v12M9.500 8.500v7M14.500 8.500v7"/>',
 };
-export const tabs = tab => [['today', 'Vandaag'], ['group', 'Groep'], ['goals', 'Goals'], ['lifts', "PR's"]].map(([id, name]) =>
+export const tabs = tab => [['today', 'Vandaag'], ['group', 'Groep'], ['goals', 'Goals'], ['gym', 'Gym']].map(([id, name]) =>
   `<button id="tab-${id}" data-a="tab" data-v="${id}" ${tab === id ? 'aria-current="page"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[id]}</svg>${name}</button>`).join('');

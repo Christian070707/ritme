@@ -1,7 +1,7 @@
 // De enige plek die weet waar gegevens staan. De rest van de app gebruikt alleen:
 //   data, me, set(tabel, id, rij), remove(tabel, id), onChange(functie)
 // Een Supabase-versie hoeft later alleen dezelfde vorm te hebben.
-export const TABLES = ['members', 'habits', 'checks', 'goals', 'lifts', 'pushes'];
+export const TABLES = ['members', 'habits', 'checks', 'goals', 'lifts', 'weights', 'food', 'workouts', 'pushes'];
 export const emptyData = () => Object.fromEntries(TABLES.map(t => [t, {}]));
 export const newId = () => crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
 

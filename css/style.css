@@ -26,7 +26,7 @@ li{border-top:1px solid var(--line);padding:10px 0} li:last-child{border-bottom:
 section{padding-top:28px}
 .row{display:flex;align-items:center;gap:12px} .grow{flex:1}
 .dim{color:var(--dim);font-size:14px} .name{font-weight:600;overflow-wrap:anywhere}
-.num{font-size:34px} .num small{font-size:18px} .num.big{font-size:80px;line-height:1;margin-top:14px}
+.num{font-size:34px} .num small{font-size:18px} .num.big{font-size:80px;line-height:1;margin-top:14px} .num.big small{font-size:28px}
 .btn{background:var(--ink);color:var(--bg);border-radius:3px;padding:0 18px;font-weight:600}
 .btn.alt{background:var(--soft);color:var(--ink)} .btn.sm{padding:0 14px;font-size:15px}
 .link{text-decoration:underline;text-underline-offset:3px;font-weight:500} .link:disabled{opacity:.3}
@@ -70,6 +70,12 @@ header .flutes{height:112px;gap:4px;margin-top:22px;padding-block:7px;border-blo
 .msg{border-top:1px solid var(--line);padding:12px 0;margin-top:0;overflow-wrap:anywhere}
 .empty{background:var(--soft);border-radius:3px;padding:22px 18px;margin-top:14px;display:grid;gap:12px;justify-items:start}
 .empty .chips button{background:var(--bg)}
+
+/* Gym */
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line);margin-top:14px}
+.tabs button{border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:500;color:var(--dim)} .tabs [aria-pressed=true]{border-color:var(--mark);color:var(--ink);font-weight:600}
+.chart{height:150px;margin:20px 0 8px;border-block:1px solid var(--line)} .chart svg{display:block;width:100%;height:100%;color:var(--mark)}
+.chart path{vector-effect:non-scaling-stroke;stroke-width:2.5} .chart .goal{stroke:var(--dim);stroke-width:1.5;stroke-dasharray:5 5}
 
 /* Menu, formulier, melding */
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--bottom);z-index:2}

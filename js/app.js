@@ -7,7 +7,7 @@ import * as view from './views.js';
 const $ = id => document.getElementById(id), { esc, nl } = view;
 const local = localStore();
 let store = local, form = null, seen = today(), toastTimer;
-const ui = { tab: 'today', day: seen, month: seen.slice(0, 7), mine: true, exercise: '', person: null, habit: null };
+const ui = { tab: 'today', day: seen, month: seen.slice(0, 7), mine: true, exercise: '', gym: 'lifts', person: null, habit: null };
 
 // ---------- tekenen
 function render() {
@@ -22,7 +22,7 @@ function render() {
   $('demo').hidden = kind !== 'demo';
   document.querySelector('nav').hidden = !member;
   $('app').innerHTML = !member ? view.welcome() : ui.habit ? view.habitView(state) : ui.person ? view.personView(state)
-    : { today: view.todayView, group: view.groupView, goals: view.goalsView, lifts: view.liftsView }[ui.tab](state);
+    : { today: view.todayView, group: view.groupView, goals: view.goalsView, gym: view.gymView }[ui.tab](state);
   $('tabs').innerHTML = view.tabs(ui.tab);
   $('lifts').innerHTML = [...new Set(['Bench press', 'Squat', 'Deadlift', 'Overhead press', 'Pull-up', 'Barbell row', ...rows(data.lifts).map(l => l.exercise)])].map(x => `<option value="${esc(x)}">`).join('');
   if (focus) $(focus)?.focus({ preventScroll: true });
@@ -36,17 +36,23 @@ const save = async (...args) => saved(await store.set(...args));
 const remove = async (...args) => saved(await store.remove(...args));
 
 // ---------- formulieren
-const TABLE = { habit: 'habits', goal: 'goals', lift: 'lifts' };
+const TABLE = { habit: 'habits', goal: 'goals', lift: 'lifts', weight: 'weights', food: 'food', workout: 'workouts' };
+const DEFAULT_HABITS = ['Lezen', 'Mediteren of bidden', 'Gratitude'];
 const number = v => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
 function openForm(kind, id, preset = {}) {
-  const row = { ...(id ? store.data[TABLE[kind]]?.[id] : {}), ...preset }, v = (key, other = '') => esc(row[key] ?? other), now = today();
+  const own = store.data.members[store.me] ?? {}, row = { ...(id ? store.data[TABLE[kind]]?.[id] : {}), ...preset }, v = (key, other = '') => esc(row[key] ?? other), now = today();
   form = { kind, id };
   const [title, fields, button = 'Opslaan', removal] = {
     habit: () => [id ? 'Habit aanpassen' : 'Nieuwe habit', `<label>Wat ga je doen?<input id="f-name" maxlength="40" required value="${v('name')}"></label><div class="two"><label>Hoe vaak?<select id="f-freq">${[7, 6, 5, 4, 3, 2, 1].map(n => `<option value="${n}" ${+(row.freq ?? 7) === n ? 'selected' : ''}>${n === 7 ? 'Elke dag' : n + '× per week'}</option>`).join('')}</select></label><label>Telt vanaf<input id="f-start" type="date" required max="${now}" value="${v('start', now)}"></label></div>`, 'Opslaan', 'Stop met deze habit'],
     goal: () => [id ? 'Goal bijwerken' : 'Nieuwe goal', `<label>Wat wil je bereiken?<input id="f-title" maxlength="60" required value="${v('title')}"></label><div class="two"><label>Streefgetal (mag leeg)<input id="f-target" inputmode="decimal" value="${v('target')}"></label><label>Eenheid<input id="f-unit" maxlength="12" placeholder="kg, boeken, km" value="${v('unit')}"></label><label>Begin<input id="f-from" inputmode="decimal" value="${v('from', 0)}"></label><label>Nu<input id="f-current" inputmode="decimal" value="${v('current', 0)}"></label></div><label>Deadline (mag leeg)<input id="f-due" type="date" value="${v('due')}"></label>${id && row.target == null ? `<label class="check"><input id="f-done" type="checkbox" ${row.done ? 'checked' : ''}>Gehaald</label>` : ''}`, 'Opslaan', 'Verwijder goal'],
     lift: () => [id ? 'Lift aanpassen' : 'PR loggen', `<label>Oefening<input id="f-exercise" list="lifts" maxlength="30" required value="${v('exercise')}"></label><div class="two"><label>Gewicht in kg<input id="f-kg" inputmode="decimal" required value="${v('kg')}"></label><label>Reps<input id="f-reps" inputmode="numeric" required value="${v('reps', 1)}"></label></div><label>Datum<input id="f-date" type="date" required max="${now}" value="${v('date', now)}"></label>`, 'Opslaan', 'Verwijder lift'],
+    weight: () => [id ? 'Meting aanpassen' : 'Gewicht loggen', `<div class="two"><label>Gewicht in kg<input id="f-kg" inputmode="decimal" required value="${v('kg')}"></label><label>Datum<input id="f-date" type="date" required max="${now}" value="${v('date', now)}"></label></div>`, 'Opslaan', 'Verwijder meting'],
+    food: () => [id ? 'Eten aanpassen' : 'Eten toevoegen', `<label>Wat at je?<input id="f-name" maxlength="40" required value="${v('name')}"></label><div class="two"><label>Kcal<input id="f-kcal" inputmode="numeric" required value="${v('kcal')}"></label><label>Eiwit in g (mag leeg)<input id="f-protein" inputmode="decimal" value="${v('protein')}"></label></div><label>Datum<input id="f-date" type="date" required max="${now}" value="${v('date', ui.day)}"></label>`, 'Opslaan', 'Verwijder dit'],
+    workout: () => [id ? 'Training aanpassen' : 'Training loggen', `<label>Sport<input id="f-sport" list="sports" maxlength="30" required value="${v('sport')}"></label><div class="two"><label>Minuten (mag leeg)<input id="f-minutes" inputmode="numeric" value="${v('minutes')}"></label><label>Km (mag leeg)<input id="f-km" inputmode="decimal" value="${v('km')}"></label></div><label>Datum<input id="f-date" type="date" required max="${now}" value="${v('date', now)}"></label>`, 'Opslaan', 'Verwijder training'],
+    weightGoal: () => ['Doelgewicht', `<label>Doel in kg (leeg is geen doel)<input id="f-goalWeight" inputmode="decimal" value="${esc(own.goalWeight)}"></label>`],
+    foodGoal: () => ['Dagdoel', `<div class="two"><label>Kcal per dag<input id="f-kcalGoal" inputmode="numeric" value="${esc(own.kcalGoal)}"></label><label>Eiwit in g per dag<input id="f-proteinGoal" inputmode="numeric" value="${esc(own.proteinGoal)}"></label></div><p class="dim">Laat leeg wat je niet wilt bijhouden.</p>`],
     push: () => [`Push voor ${esc(store.data.members[ui.person]?.name)}`, '<label>Bericht<input id="f-text" maxlength="140" required></label>', 'Versturen'],
-    profile: () => ['Naam aanpassen', `<label>Je naam<input id="f-name" maxlength="24" required value="${esc(store.data.members[store.me]?.name)}"></label>`],
+    profile: () => ['Profiel aanpassen', `<label>Je naam<input id="f-name" maxlength="24" required value="${esc(own.name)}"></label><label class="check"><input id="f-share" type="checkbox" ${own.share ? 'checked' : ''}>Deel mijn gewicht en kcal met de groep</label>`],
     backup: () => ['Back-up maken', '<p>Je gegevens staan alleen op dit toestel. Bewaar af en toe een back-up, vooral voordat je je browser opschoont.</p>', 'Downloaden'],
     restore: () => ['Back-up terugzetten', `<p>${local.me ? 'Dit vervangt alles wat nu op dit toestel staat.' : 'Kies het bestand dat je eerder downloadde.'}</p><label>Bestand<input id="f-file" type="file" accept=".json,application/json" required></label>`, 'Terugzetten'],
   }[kind]();
@@ -72,8 +78,17 @@ const submit = {
     ui.exercise = key;
     return save('lifts', id, lift);
   },
+  weight(x, id) { const kg = number(x.kg); if (!(kg >= 25 && kg <= 350)) return toast('Vul een gewicht in kg in.'); return save('weights', id, { kg, date: x.date }); },
+  food(x, id) { const kcal = Math.round(number(x.kcal) ?? -1); if (kcal < 0) return toast('Vul het aantal kcal in.'); return save('food', id, { name: x.name, kcal, protein: Math.max(0, number(x.protein) ?? 0), date: x.date }); },
+  workout: (x, id) => save('workouts', id, { sport: x.sport, minutes: Math.max(0, number(x.minutes) ?? 0), km: Math.max(0, number(x.km) ?? 0), date: x.date }),
+  weightGoal(x) { const kg = number(x.goalWeight); if (x.goalWeight && !(kg >= 25 && kg <= 350)) return toast('Vul een gewicht in kg in.'); return save('members', store.me, { goalWeight: kg }); },
+  foodGoal(x) {
+    const kcal = number(x.kcalGoal), protein = number(x.proteinGoal);
+    if (x.kcalGoal && !(kcal >= 1500 && kcal <= 8000)) return toast('Kies een dagdoel tussen 1500 en 8000 kcal. Lager alleen in overleg met een arts of diëtist.');
+    return save('members', store.me, { kcalGoal: kcal, proteinGoal: protein > 0 ? protein : null });
+  },
   push: x => sendPush(x.text),
-  profile: x => save('members', store.me, { name: x.name }),
+  profile: x => save('members', store.me, { name: x.name, share: x.share }),
   backup() {
     const url = URL.createObjectURL(new Blob([local.backup()], { type: 'application/json' }));
     Object.assign(document.createElement('a'), { href: url, download: `aurelius-${today()}.json` }).click();
@@ -93,16 +108,23 @@ async function sendPush(text) {
   return true;
 }
 
+function addDefaults() {
+  DEFAULT_HABITS.forEach((name, i) => save('habits', newId(), { member: store.me, name, freq: 7, start: today(), at: Date.now() + i }));
+}
+
 // ---------- knoppen (data-a="...")
-function useStore(next, tab) { store = next; Object.assign(ui, { tab, person: null, habit: null, day: today(), month: today().slice(0, 7) }); scrollTo(0, 0); }
+function useStore(next, tab) { store = next; Object.assign(ui, { tab, gym: 'lifts', person: null, habit: null, day: today(), month: today().slice(0, 7) }); scrollTo(0, 0); }
 const actions = {
-  tab({ v }) { Object.assign(ui, { tab: v, person: null, habit: null, month: today().slice(0, 7) }); scrollTo(0, 0); },
+  tab({ v }) { Object.assign(ui, { tab: v, person: null, habit: null, day: today(), month: today().slice(0, 7) }); scrollTo(0, 0); },
   back() { if (ui.habit) ui.habit = null; else ui.person = null; scrollTo(0, 0); },
   day({ v }) { ui.day = v; },
   month({ v }) { ui.month = addMonths(ui.month, +v); },
   habit({ id }) { ui.habit = id; ui.month = ui.day.slice(0, 7); scrollTo(0, 0); },
   person({ id }) { ui.person = id; scrollTo(0, 0); },
   mine({ v }) { ui.mine = !!v; },
+  gym({ v }) { ui.gym = v; ui.day = today(); },
+  again({ id }) { const { name, kcal, protein } = store.data.food[id]; save('food', newId(), { member: store.me, name, kcal, protein, date: ui.day, at: Date.now() }); toast(`${name} toegevoegd`); },
+  defaults: addDefaults,
   exercise({ v }) { ui.exercise = v; },
   tick({ id, v }) { const key = checkId(id, v); if (key in store.data.checks) remove('checks', key); else save('checks', key, { habit: id, day: v }); },
   push({ v }) { sendPush(v); },
@@ -128,13 +150,13 @@ document.addEventListener('submit', async event => {
   if (event.target.id === 'join') {
     const name = $('join-name').value.trim(); if (!name) return;
     const id = newId(); document.activeElement?.blur();
-    await save('members', id, { name, color: 0, at: Date.now() }); local.login(id);
+    await save('members', id, { name, color: 0, at: Date.now() }); local.login(id); addDefaults();
     navigator.storage?.persist?.(); // vraagt de browser de gegevens niet zomaar op te ruimen
     return;
   }
   const { kind, id } = form, x = Object.fromEntries([...$('form').querySelectorAll('input,select')].map(e => [e.id.slice(2), e.type === 'checkbox' ? e.checked : e.value.trim()]));
-  if (['name', 'title', 'exercise', 'text'].some(k => x[k] === '')) return toast('Vul eerst iets in.');
-  const key = id || newId();
+  if (['name', 'title', 'exercise', 'text', 'sport'].some(k => x[k] === '')) return toast('Vul eerst iets in.');
+  const key = id || (kind === 'weight' ? `${store.me}_${x.date}` : newId()); // één meting per dag
   if (!id && TABLE[kind] && await submit[kind](x, key)) { await save(TABLE[kind], key, { member: store.me, at: Date.now() }); closeForm(); }
   else if ((id || !TABLE[kind]) && await submit[kind](x, key)) closeForm();
   render();
