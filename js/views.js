@@ -35,15 +35,15 @@ export function welcome() {
     <section class="chips"><button data-a="demo">Bekijk een voorbeeld</button><button data-a="form" data-v="restore">Back-up terugzetten</button></section></div>`;
 }
 
-// Marcus Aurelius, Overpeinzingen. Vrij vertaald naar de Engelse vertaling van George Long (1862).
+// Marcus Aurelius, Meditations, letterlijk uit de Engelse vertaling van George Long (1862, rechtenvrij).
 const QUOTES = [
-  ['Praat niet langer over hoe een goed mens moet zijn. Wees er een.', 'X.16'],
-  ['Sta je met tegenzin op, bedenk dan: ik sta op om het werk van een mens te doen.', 'V.1'],
-  ['Zoals je gewoonlijk denkt, zo wordt ook je karakter.', 'V.16'],
-  ['Wat het werk in de weg staat, helpt het vooruit.', 'V.20'],
-  ['Is het niet juist, doe het niet. Is het niet waar, zeg het niet.', 'XII.17'],
-  ['De beste wraak is niet te worden als wie je onrecht deed.', 'VI.6'],
-  ['Laat het oordeel weg, en de klacht "mij is iets aangedaan" verdwijnt mee.', 'IV.7'],
+  ['No longer talk at all about the kind of man that a good man ought to be, but be such.', 'X.16'],
+  ['In the morning when thou risest unwillingly, let this thought be present: I am rising to the work of a human being.', 'V.1'],
+  ['Such as are thy habitual thoughts, such also will be the character of thy mind; for the soul is dyed by the thoughts.', 'V.16'],
+  ['If a thing is difficult to be accomplished by thyself, do not think that it is impossible for man.', 'VI.19'],
+  ['If it is not right, do not do it: if it is not true, do not say it.', 'XII.17'],
+  ['The best way of avenging thyself is not to become like the wrong doer.', 'VI.6'],
+  ['Take away thy opinion, and then there is taken away the complaint, “I have been harmed.”', 'IV.7'],
 ];
 
 function dayStrip(day) {
@@ -65,7 +65,7 @@ export function todayView(ui) {
       const id = esc(h.id), week = h.freq < 7 ? `${weekCount(data, h, day)} van ${h.freq} deze week, ` : '', s = habitScore(data, h, day.slice(0, 7));
       return `<li class="row"><button class="open" id="open-${id}" data-a="habit" data-id="${id}"><span class="name">${esc(h.name)}</span><br><span class="dim">${week}${s.goal ? Math.round(100 * s.hit / s.goal) + '% deze maand' : 'nog geen score'}</span></button><button class="tick" id="tick-${id}" data-a="tick" data-id="${id}" data-v="${day}" aria-pressed="${isDone(data, h, day)}" aria-label="${esc(h.name)} gedaan">${CHECK}</button></li>`;
     }).join('')}</ul>` : `<div class="empty"><p>${all.length ? 'Op deze dag liep er geen habit.' : 'Je hebt nog geen habits. Begin met de drie van de groep: lezen, mediteren of bidden, en gratitude.'}</p>${all.length ? '' : '<button class="btn" data-a="defaults">Voeg deze drie toe</button>'}</div>`}</section>
-    <div class="quote"><p>${quote[0]}</p><p class="dim" style="margin-top:8px">Marcus Aurelius, Overpeinzingen ${quote[1]}</p></div></div>`;
+    <div class="quote"><p lang="en">${quote[0]}</p><p class="dim" style="margin-top:8px">Marcus Aurelius, Meditations ${quote[1]}</p></div></div>`;
 }
 
 export function habitView(ui) {
