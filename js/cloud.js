@@ -1,6 +1,7 @@
 // Opslag voor de groep. Zelfde vorm als localStore in store.js: data, me, set, remove, onChange.
 // Alles gaat eerst naar een kopie op het toestel en daarna naar Supabase. Wat nog verstuurd moet worden staat in `queue`,
 // dus afvinken werkt ook zonder internet.
+import { today } from './dates.js';
 import { checkId } from './score.js';
 import { emptyData, TABLES } from './store.js';
 
@@ -213,11 +214,13 @@ export function cloudStore(remote, { storage = localStorage, key = 'ritme-cloud'
   async function pull() {
     const { me } = store;
     received = new Set();
-    const lists = await Promise.all(ORDER.map(table => remote.list(table, keyOf(table))));
+    const day = today(), [totals, ...lists] = await Promise.all([remote.rpc('food_totals', { p_day: day }), ...ORDER.map(table => remote.list(table, keyOf(table)))]);
     if (store.me !== me) return;
     const fresh = emptyData();
     ORDER.forEach((table, i) => { if (table !== 'body_goals') for (const { id, ...row } of lists[i]) fresh[table][id] = row; });
     for (const { member, ...row } of lists[ORDER.indexOf('body_goals')]) if (fresh.members[member]) Object.assign(fresh.members[member], row);
+    // Van vrienden komt alleen het dagtotaal binnen, niet wat ze aten.
+    for (const { member, kcal } of totals) if (member !== me && fresh.members[member]) fresh.members[member].eaten = { day, kcal };
     for (const entry of new Set([...Object.keys(store.queue), ...received])) {
       const at = entry.indexOf('/'), table = entry.slice(0, at), id = entry.slice(at + 1), row = local(table, id);
       if (table === 'members' || table === 'body_goals') { if (fresh.members[id]) Object.assign(fresh.members[id], pick(row, COLUMNS[table])); }

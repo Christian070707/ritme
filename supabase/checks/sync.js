@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cloudStore } from '../../js/cloud.js';
+import { today } from '../../js/dates.js';
 import { demoData } from '../../js/demo.js';
 import { account, code, user } from './db.js';
 
@@ -63,12 +64,13 @@ test('zonder internet afvinken, app sluiten en later versturen', async () => {
   assert.deepEqual(Object.keys(b.data.checks), ['h1_2026-12-02']);
 });
 test('gewichtsdoelen gaan apart en zijn pas zichtbaar na delen', async () => {
-  a.set('members', a.me, { goalWeight: 75 }); a.set('weights', `${a.me}_${DAY}`, { kg: 78.4, date: DAY });
+  a.set('members', a.me, { goalWeight: 75 }); a.set('weights', `${a.me}_${DAY}`, { kg: 78.4, date: DAY }); a.set('food', 'kwark', { name: 'Kwark', kcal: 200, protein: 30, date: today() }); a.set('food', 'brood', { name: 'Brood', kcal: 300, protein: 9, date: today() });
   await settle(a); await d.sync(true);
   assert.equal(d.data.members[a.me].goalWeight, undefined); assert.deepEqual(d.data.weights, {});
   a.set('members', a.me, { name: 'Sam', share: true }); await settle(a); await d.sync(true);
   assert.equal(d.data.members[a.me].goalWeight, 75); assert.equal(Object.keys(d.data.weights).length, 1);
-  a.set('members', a.me, { share: false }); await settle(a); await d.sync(true);
+  assert.deepEqual(d.data.members[a.me].eaten, { day: today(), kcal: 500 }); assert.deepEqual(d.data.food, {}); assert.equal(a.data.members[a.me].eaten, undefined);
+  a.set('members', a.me, { share: false }); await settle(a); await d.sync(true); assert.equal(d.data.members[a.me].eaten, undefined);
   assert.equal(d.data.members[a.me].goalWeight, undefined); assert.deepEqual(d.data.weights, {});
 });
 test('een geweigerde wijziging wordt gemeld en teruggedraaid, de rest gaat door', async () => {

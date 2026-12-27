@@ -29,6 +29,7 @@ export async function scenario({ sam, daan, buiten, anon, code, tag }, check) {
   const refused = async (promise, what) => assert.ok((await promise).error, `${what} had een fout moeten geven`);
   const list = async (user, table) => allowed(user.list(table), `${table} lezen`);
   const find = async (user, table, member) => (await list(user, table)).filter(r => r.member === member);
+  const totals = user => allowed(user.rpc('food_totals', { p_day: DAY }), 'dagtotaal');
   const own = Object.fromEntries(OWNED.map(t => [t, sample(t, sam.id, `sam${tag}`)]));
 
   await check('verkeerde groepscode wordt geweigerd', () => refused(sam.rpc('join_group', { p_code: 'verkeerd', p_name: 'Sam' }), 'verkeerde code'));
@@ -63,12 +64,16 @@ export async function scenario({ sam, daan, buiten, anon, code, tag }, check) {
     await denied(daan.update('members', 'id', sam.id, { share: true }), 'share van Sam');
     assert.equal((await list(sam, 'members')).find(m => m.id === sam.id).share, false);
   });
-  await check('met share aan leest de groep mee, daarna uit is weer dicht', async () => {
+  await check('met share aan leest de groep gewicht, doelen en dagtotaal, daarna uit is weer dicht', async () => {
     assert.equal((await allowed(sam.update('members', 'id', sam.id, { share: true }), 'share aan')).length, 1);
-    for (const t of PRIVATE) assert.equal((await find(daan, t, sam.id)).length, 1, t);
+    for (const t of PRIVATE) assert.equal((await find(daan, t, sam.id)).length, t === 'food' ? 0 : 1, t); // maaltijden blijven altijd privé
     for (const t of PRIVATE) assert.equal((await list(buiten, t)).length, 0, `buiten: ${t}`);
+    assert.deepEqual((await totals(daan)).filter(r => r.member === sam.id), [{ member: sam.id, kcal: 210 }]);
+    assert.deepEqual(await totals(buiten), []);
+    await refused(anon.rpc('food_totals', { p_day: DAY }), 'dagtotaal voor anon');
     await allowed(sam.update('members', 'id', sam.id, { share: false }), 'share uit');
     for (const t of PRIVATE) assert.equal((await find(daan, t, sam.id)).length, 0, t);
+    assert.ok(!(await totals(daan)).some(r => r.member === sam.id), 'dagtotaal weer dicht');
   });
   await check('andermans rijen wijzigen, overschrijven of verwijderen lukt niet', async () => {
     for (const user of [daan, buiten, anon]) for (const t of OWNED) {

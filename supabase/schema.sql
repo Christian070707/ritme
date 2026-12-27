@@ -22,7 +22,7 @@ create table public.members (
   group_id uuid not null references private.groups,
   name text not null check (length(btrim(name)) between 1 and 24),
   color int not null default 0,
-  share boolean not null default false, -- gewicht en voeding delen
+  share boolean not null default false, -- gewicht, doelen en dagtotaal kcal delen
   at bigint not null default 0,
   "leftAt" timestamptz                  -- gevuld: oud-lid, blijft zichtbaar maar kan niets meer
 );
@@ -136,7 +136,7 @@ create function private.group_members() returns setof uuid
 language sql stable security definer set search_path = '' as $$
   select id from public.members where group_id = private.my_group()
 $$;
--- Wie in mijn groep gewicht en voeding deelt.
+-- Wie in mijn groep gewicht, doelen en dagtotaal deelt.
 create function private.sharing_members() returns setof uuid
 language sql stable security definer set search_path = '' as $$
   select id from public.members where group_id = private.my_group() and share
@@ -182,9 +182,11 @@ declare
 begin
   foreach t in array array['habits', 'checks', 'goals', 'lifts', 'workouts', 'weights', 'food', 'body_goals'] loop
     execute format('alter table public.%I enable row level security', t);
-    -- Lezen: je eigen rijen, en die van je groep. Bij gewicht en voeding alleen van wie deelt.
-    execute format('create policy lezen on public.%I for select to authenticated using (member = (select auth.uid()) or member in (select private.%I()))',
-      t, case when t in ('weights', 'food', 'body_goals') then 'sharing_members' else 'group_members' end);
+    -- Lezen: je eigen rijen, en die van je groep. Gewicht en doelen alleen van wie deelt.
+    -- Voeding leest niemand anders, ook niet met delen aan: vrienden krijgen alleen een som via food_totals().
+    execute format('create policy lezen on public.%I for select to authenticated using (member = (select auth.uid())%s)', t,
+      case when t = 'food' then '' when t in ('weights', 'body_goals') then ' or member in (select private.sharing_members())'
+        else ' or member in (select private.group_members())' end);
     execute format('create policy toevoegen on public.%I for insert to authenticated with check (%s)', t, mine);
     execute format('create policy wijzigen on public.%I for update to authenticated using (%s) with check (%s)', t, mine, mine);
     execute format('create policy verwijderen on public.%I for delete to authenticated using (%s)', t, mine);
@@ -213,6 +215,15 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on function public.join_group(text, text), public.leave_group() from public, anon;
 grant execute on function public.join_group(text, text), public.leave_group() to authenticated;
+
+-- Wat vrienden die delen op een dag in totaal aten, zonder wat het was.
+create function public.food_totals(p_day date) returns table (member uuid, kcal bigint)
+language sql stable security definer set search_path = '' as $$
+  select f.member, sum(f.kcal) from public.food f
+  where f.date = p_day and f.member in (select private.sharing_members()) group by f.member
+$$;
+revoke all on function public.food_totals(date) from public, anon;
+grant execute on function public.food_totals(date) to authenticated;
 
 -- ---------- live bijwerken
 -- Zonder weights, food en body_goals: bij verwijderen stuurt Supabase het id naar alle luisteraars,

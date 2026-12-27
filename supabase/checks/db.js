@@ -42,7 +42,7 @@ export function user(id, role = 'authenticated') {
     addNew: (table, row, key) => insert(table, row, `on conflict (${q(key)}) do nothing`),
     update: (table, key, value, row) => run(`update public.${q(table)} t set ${Object.keys(row).map((k, i) => `${q(k)} = $${i + 2}`)} where ${q(key)} = $1 returning to_jsonb(t) as row`, [value, ...Object.values(row)]),
     remove: (table, key, value) => run(`delete from public.${q(table)} t where ${q(key)} = $1 returning to_jsonb(t) as row`, [value]),
-    rpc: (name, args) => run(`select to_jsonb(public.${q(name)}(${Object.keys(args).map((k, i) => `${q(k)} => $${i + 1}`)})::text) as row`, Object.values(args)),
+    rpc: (name, args) => run(`select to_jsonb(r) as row from public.${q(name)}(${Object.keys(args).map((k, i) => `${q(k)} => $${i + 1}`)}) r`, Object.values(args)),
   };
 }
 export const account = async () => user((await db.query('insert into auth.users default values returning id')).rows[0].id);
